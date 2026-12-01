@@ -64,14 +64,14 @@ O projeto `rubik` tem 3 Postgres no Railway. Qual deles a API usa? (pergunta abe
 
 Decidido em 24/11/2026 (repositório central, `docs/03-railway-para-dokploy.md`, seção 3, "Segredos no Doppler"). **No teste da VPS, sem Doppler:** nenhuma Application recebe `DOPPLER_TOKEN`, e as variáveis ficam na aba Environment.
 
-- **Projeto Doppler:** `rubik`, com os ambientes `prd` e `ens` (ensaio). A raiz de cada ambiente leva o que mais de uma Application usa; a divisão "variável → config" sai da tabela de variáveis acima, no `/configurar`.
+- **Projeto Doppler:** `rubik` (o nome do projeto no Dokploy), só com o ambiente `prd`; o ensaio usa as mesmas configs, com valores não oficiais (decidido em 27/11/2026). A raiz leva o que mais de uma Application usa com o mesmo valor; os blocos de Import de cada config estão no `docs/doppler/rubik.md` do repositório central.
 - **Imagem:** o bloco do Doppler no estágio `api` do `deploy/Dockerfile`; o `front` (nginx) fica de fora. Sem `DOPPLER_TOKEN`, o `com-segredos` roda o comando direto.
 - **Schedule Jobs:** nenhum.
 
-| Application | Config no ensaio | Config em produção | Na Application do Dokploy |
-|---|---|---|---|
-| api | `ens_api` | `prd_api` | `DOPPLER_TOKEN` |
-| front | — | — | só as Build Time Arguments (`VITE_*`): front em nginx, sem segredo em execução |
+| Application | Config (ensaio e produção) | Na Application do Dokploy |
+|---|---|---|
+| api | `prd_api` | `DOPPLER_TOKEN` |
+| front | — | só as Build Time Arguments (`VITE_*`): front em nginx, sem segredo em execução |
 
 ## Dependências e integrações
 
