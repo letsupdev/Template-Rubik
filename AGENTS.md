@@ -190,6 +190,7 @@ Nada carrega "por precaução". Pela tarefa:
 | Tailwind, token, shadcn, responsivo, a11y | `.claude/rules/client/styling.md` |
 | Feature nova visível ao usuário | `.claude/rules/client/guide.md` |
 | Log, erro, correlação, observabilidade | `.claude/rules/observabilidade.md` |
+| Deploy, `deploy/Dockerfile`, Dokploy, Doppler, variável de ambiente nova, domínio, bucket, cron | `.claude/rules/deploy.md` |
 | Decidir/mudar arquitetura | §2 deste arquivo — decisão fixa, não reabrir |
 
 Escopo amplo (ex: feature full-stack) → carregue as rules dos dois lados,
