@@ -168,7 +168,13 @@ O passo a passo está na Fase 2 do `docs/02-playbook.md`.
 - **Cada Application:**
   - Build Type Dockerfile, `deploy/Dockerfile`, Docker Context Path `.` (digite
     o ponto: em branco, o Dokploy usa a pasta do Dockerfile), Docker Build Stage =
-    nome da Application, e Watch Paths;
+    nome da Application;
+  - Watch Paths, **a mesma lista na `api` e no `front`**: `server/**`,
+    `client/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
+    `.npmrc`, `deploy/Dockerfile`, `deploy/Dockerfile.dockerignore`,
+    `deploy/nginx-spa.conf`. Todo deploy, inclusive o que só muda o front, sobe
+    a `api` e roda o `ticket-sync`, que fecha os chamados concluídos e avisa os
+    autores. Serviço novo (worker, cron) ganha a lista própria;
   - Domains com Container Port 3000, DNS no Cloudflare com proxy e o certificado
     de origem do Cloudflare (SSL Full strict);
   - limite de memória em todas. Ponto de partida do Rubik: `api` 640 MiB, `front`
