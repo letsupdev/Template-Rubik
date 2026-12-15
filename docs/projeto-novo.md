@@ -214,6 +214,7 @@ No Dokploy, projeto <cliente>, ambiente production, crie as Applications api e f
 - Build Type Dockerfile, deploy/Dockerfile, Docker Context Path ".", Docker Build Stage = o nome da Application;
 - limite de memória: api 671088640 bytes, front 536870912 bytes;
 - no front, Build-time Argument VITE_API_URL=https://api-<cliente>.letsup.cloud (não em Build Secrets);
+- nas duas, "Create Env File" desligado (createEnvFile: false);
 - na api, a aba Environment fica vazia: o DOPPLER_TOKEN quem cola sou eu.
 Me mostre o App Name de cada uma.
 ```
