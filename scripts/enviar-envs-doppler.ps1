@@ -13,6 +13,9 @@
     Só grava o que a config ainda não tem: rodar de novo não troca segredo nenhum. Para regravar
     uma chave que já existe, passe -Substituir NOME (GERAR gera outro valor; PEDIR pede de novo).
 
+    -Valores (NOME -> valor) vale no lugar do que o bloco diz para aquela chave. É por onde o
+    scripts/provisionar.ps1 passa a DATABASE_URL do banco e o S3_SECRET_ACCESS_KEY da chave do bucket.
+
     Nenhum valor aparece na tela nem vai para a linha de comando: cada segredo chega ao CLI do
     Doppler pela entrada padrão, com --silent (sem a tabela de valores que o CLI imprime).
 
@@ -39,10 +42,14 @@ param(
 
     [string[]] $Substituir = @(),
 
-    [string] $Pasta = (Join-Path (Split-Path $PSScriptRoot -Parent) 'deploy\doppler')
+    [hashtable] $Valores = @{},
+
+    [string] $Pasta
 )
 
 $ErrorActionPreference = 'Stop'
+# Chamado com -File, o PowerShell 5.1 deixa o $PSScriptRoot vazio no valor padrão do param().
+if (-not $Pasta) { $Pasta = Join-Path (Split-Path $PSScriptRoot -Parent) 'deploy\doppler' }
 if (-not $Projeto) { $Projeto = $Cliente }
 
 if (-not (Get-Command doppler -ErrorAction SilentlyContinue)) {
@@ -124,12 +131,17 @@ $desconhecidas = @($Substituir | Where-Object { $nome = $_; -not ($planos | Wher
 if ($desconhecidas.Count -gt 0) {
     throw "Fora dos blocos: $($desconhecidas -join ', ')."
 }
+$foraDosBlocos = @($Valores.Keys | Where-Object { $nome = $_; -not ($planos | Where-Object { $_.Gravar.Contains($nome) -or $_.Mantidas -contains $nome }) })
+if ($foraDosBlocos.Count -gt 0) {
+    throw "Valores fora dos blocos: $($foraDosBlocos -join ', ')."
+}
 
 Write-Host "Projeto $Projeto no Doppler:"
 foreach ($plano in $planos) {
     Write-Host "  $($plano.Config)"
     foreach ($nome in $plano.Gravar.Keys) {
         $tipo = switch ($plano.Gravar[$nome]) { 'GERAR' { 'gerado' } 'PEDIR' { 'pedido' } '' { 'vazio' } default { 'fixo' } }
+        if ($Valores.ContainsKey($nome)) { $tipo = 'informado' }
         Write-Host "    grava   $nome ($tipo)"
     }
     foreach ($nome in $plano.Mantidas) { Write-Host "    mantém  $nome (já existe)" }
@@ -152,7 +164,8 @@ try {
 foreach ($plano in $planos) {
     foreach ($nome in @($plano.Gravar.Keys)) {
         $valor = $plano.Gravar[$nome]
-        if ($valor -eq 'GERAR') { $valor = Gerar-Segredo }
+        if ($Valores.ContainsKey($nome)) { $valor = [string]$Valores[$nome] }
+        elseif ($valor -eq 'GERAR') { $valor = Gerar-Segredo }
         elseif ($valor -eq 'PEDIR') { $valor = Pedir-Valor $plano.Config $nome }
         $ErrorActionPreference = 'Continue'
         if ($valor -eq '') {

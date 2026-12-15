@@ -5,17 +5,20 @@
 .DESCRIPTION
     CÓPIA ADAPTADA. A fonte da verdade é o repositório central letsupdev/migracao-dokploy,
     scripts/criar-bucket-rustfs.ps1 (commit ed7fabd, 14/12/2026). Mudança de lógica vai primeiro lá
-    e depois é copiada para cá. Aqui mudam só este parágrafo, o seguinte e a mensagem final (sem as
-    ferramentas de migração do central). Os caminhos docs/... abaixo são do repositório central;
-    o passo a passo do projeto novo está em docs/projeto-novo.md deste repositório.
+    e depois é copiada para cá. Aqui mudam só este parágrafo, o seguinte, a mensagem final (sem as
+    ferramentas de migração do central) e o parâmetro -SegredoChave, que é do scripts/provisionar.ps1.
+    Os caminhos docs/... abaixo são do repositório central; o passo a passo do projeto novo está em
+    docs/projeto-novo.md deste repositório.
 
     Roda da máquina do dev (Windows PowerShell 5.1 ou PowerShell 7), só com o curl.exe 8.3+ do Windows.
     A API de administração fica bloqueada na internet pelo WAF do Cloudflare (docs/10-servidor.md, passo 6):
     o padrão é o endereço da tailnet (https://up.tail2fa376.ts.net:9000): rode com o Tailscale conectado
     (docs/08-infra.md, seção 4).
 
-    O segredo da chave nova vai para o Doppler pelo scripts/enviar-envs-doppler.ps1, que o pede como
-    S3_SECRET_ACCESS_KEY (docs/projeto-novo.md, seção 1.3).
+    Quem roda é o scripts/provisionar.ps1, com -SegredoChave: o segredo já gravado no Doppler
+    (S3_SECRET_ACCESS_KEY). Ele vira o segredo da chave, se ela ainda não existir, e o autoteste roda
+    sempre com ele, o que prova que o Doppler abre a chave. Nesse modo, o segredo não aparece.
+    Sozinho, sem -SegredoChave, o script gera o segredo e o mostra uma vez.
 
     Pode rodar de novo sem efeito colateral:
       - bucket que já existe fica como está;
@@ -49,7 +52,9 @@ param(
 
     [string] $Endpoint = 'https://up.tail2fa376.ts.net:9000',
 
-    [System.Management.Automation.PSCredential] $Credencial
+    [System.Management.Automation.PSCredential] $Credencial,
+
+    [System.Security.SecureString] $SegredoChave
 )
 
 $ErrorActionPreference = 'Stop'
@@ -168,11 +173,20 @@ $politica = [ordered]@{
 } | ConvertTo-Json -Depth 5 -Compress
 Assert-Resposta (Invoke-Rustfs -Metodo PUT -Caminho "/rustfs/admin/v3/add-canned-policy?name=$Cliente" -Corpo $politica) "A gravação da política '$Cliente'"
 
+$segredoInformado = $null
+if ($SegredoChave) {
+    $segredoInformado = (New-Object System.Management.Automation.PSCredential('chave', $SegredoChave)).GetNetworkCredential().Password
+}
+
 $segredoNovo = $null
 if (-not $chaveExiste) {
-    $bytes = New-Object byte[] 20
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    $segredoNovo = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    if ($segredoInformado) {
+        $segredoNovo = $segredoInformado
+    } else {
+        $bytes = New-Object byte[] 20
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $segredoNovo = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    }
     $usuario = [ordered]@{ secretKey = $segredoNovo; status = 'enabled' } | ConvertTo-Json -Compress
     Assert-Resposta (Invoke-Rustfs -Metodo PUT -Caminho "/rustfs/admin/v3/add-user?accessKey=$Cliente" -Corpo $usuario) "A criação da chave '$Cliente'"
 }
@@ -187,13 +201,21 @@ if ($estado.policyName -ne $Cliente -or $estado.status -ne 'enabled') {
 }
 
 $falhas = @()
-if ($segredoNovo) { $falhas = @(Test-ChaveCliente $segredoNovo) }
+if ($segredoInformado) { $falhas = @(Test-ChaveCliente $segredoInformado) }
+elseif ($segredoNovo) { $falhas = @(Test-ChaveCliente $segredoNovo) }
 
 Write-Host ''
 Write-Host "Pronto em $Endpoint"
 Write-Host "  Buckets:              $($Buckets -join ', ')"
 Write-Host "  S3_ACCESS_KEY_ID:     $Cliente"
-if ($segredoNovo) {
+if ($segredoInformado) {
+    $origem = if ($segredoNovo) { 'chave criada agora' } else { 'a chave já existia' }
+    Write-Host "  S3_SECRET_ACCESS_KEY: o do Doppler ($origem)"
+    if ($falhas.Count -gt 0) {
+        throw "Autoteste da chave com o segredo do Doppler falhou: $($falhas -join '; '). Se a chave já existia, ela foi criada com outro segredo: apague a chave '$Cliente' no console do RustFS (pela tailnet) e rode de novo."
+    }
+    Write-Host 'Autoteste com o segredo do Doppler: ok. Grava, lê e apaga nos buckets dela; recusada na administração e ao criar bucket.'
+} elseif ($segredoNovo) {
     Set-Clipboard -Value $segredoNovo
     Write-Host "  S3_SECRET_ACCESS_KEY: $segredoNovo"
     Write-Host ''

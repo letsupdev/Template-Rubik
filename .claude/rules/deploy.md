@@ -22,7 +22,7 @@ repositório central do servidor (`letsupdev/migracao-dokploy`):
 | Quem | Faz | Nunca |
 |---|---|---|
 | Claude | Código, `deploy/Dockerfile`, `.env.example`, os blocos do Doppler. Pelo MCP do Doppler: projeto e configs, Trusted IPs com confirmação; confere nomes (`configs_list`, `secrets_names`). Pelo MCP do Dokploy: cria o que ainda não está em uso sem pedir; deploy, domínio, Schedule Job, variável de produção e Auto Deploy com a confirmação da pessoa, por pacote; apagar, uma ação por vez | Ler valor de segredo; criar service token; gravar valor real; regravar a aba Environment depois que a pessoa colou um segredo nela; DNS, banco, bucket ou `git push` por conta própria |
-| Pessoa | Valores reais (pelo `scripts/enviar-envs-doppler.ps1`), tokens, a senha do banco, o Cloudflare, os scripts, o cofre e o push | Colar segredo ou token no chat ou em commit |
+| Pessoa | O `scripts/provisionar.ps1` (banco, valores reais no Doppler, bucket e chave, usuários só de leitura e token), o Cloudflare, o cofre e o push | Colar segredo ou token no chat ou em commit |
 
 Pacote é uma lista de um projeto e de uma etapa que nomeia cada ação e o alvo; o
 "sim" da pessoa vale só para aquela lista (`docs/13-mcp-dokploy.md`, "Onde vale").
@@ -118,13 +118,17 @@ seção 1.
   Doppler cria (com confirmação), grava os Trusted IPs (com confirmação) e
   confere por nomes (`configs_list`, `secrets_names`). Nunca lê valor nem cria
   token.
-- **Pessoa, pelo script:** `scripts/enviar-envs-doppler.ps1 -Cliente <cliente>`
-  grava o bloco de cada config: gera os `GERAR`, pede os `PEDIR` sem eco e só
-  grava o que falta (rodar de novo não troca segredo). Nenhum valor passa pelo
-  chat nem pela tela. Mudança depois que o `0.0.0.0/0` sai: pelo painel.
-- **Token:** um só de leitura por branch, `dokploy-<application>`, gerado pela
-  pessoa no painel (Access → Service Tokens → Generate, Read) e colado na aba
-  Environment da Application como `DOPPLER_TOKEN`.
+- **Pessoa, pelo script:** `scripts/provisionar.ps1 -Cliente <cliente>` grava o
+  bloco de cada config (pelo `scripts/enviar-envs-doppler.ps1`): gera os
+  `GERAR`, pede os `PEDIR` sem eco e só grava o que falta (rodar de novo não
+  troca segredo). Nenhum valor passa pelo chat nem pela tela. Mudança depois que
+  o `0.0.0.0/0` sai: pelo painel.
+- **Token:** um só de leitura por branch, `dokploy-<application>`, criado pelo
+  `provisionar.ps1` e gravado na aba Environment da Application como
+  `DOPPLER_TOKEN`.
+- **Admin inicial:** `SEED_ADMIN_PASSWORD` com 12+ caracteres, senão a `api` não
+  sobe. O seed só roda com o banco vazio; admin errado depois disso se corrige
+  pelo pgAdmin (`docs/projeto-novo.md`, seção 2.5).
 - **Trusted IPs:** `181.215.253.34/32` e `2804:7110:5100:10a:2c60:f5ff:fe00:71f2/128`
   em cada config, na criação. O `0.0.0.0/0` sai por último, depois dos valores,
   do token e da conferência: daí em diante, o MCP e o CLI da máquina do time
@@ -144,16 +148,17 @@ domínio, Schedule Job, variável de produção, Auto Deploy). Passo a passo:
 `docs/projeto-novo.md`, seções 2 a 5.
 
 - **Banco:** Postgres do Dokploy, `db`, imagem `postgres:18`, a mesma versão
-  principal do `docker-compose.yml` e do CI. A pessoa cria no painel (a senha não
-  passa pelo Claude). Depois:
-  - os usuários `backup_ro` e `consulta`, só de leitura, pela Application
-    temporária `usuarios-db` com o `scripts/criar-backup-ro-dokploy.sh`, apagada
-    depois de rodar;
-  - o cadastro no Databasus: nome `<cliente>`, Storage `databases-r2`,
+  principal do `docker-compose.yml` e do CI. Criado pelo `provisionar.ps1`, da
+  máquina da pessoa (a senha não passa pelo Claude). Depois:
+  - os usuários `backup_ro` e `consulta`, só de leitura: também pelo
+    `provisionar.ps1`, na Application temporária `usuarios-db` com o
+    `scripts/criar-backup-ro-dokploy.sh`, apagada depois de rodar;
+  - o cadastro no Databasus, pela pessoa: nome `<cliente>`, Storage `databases-r2`,
     criptografia ligada, diário às 06:00 UTC, retenção **"count" de 7**; e o
     primeiro backup conferido cifrado (`PGRSUS01`).
-- **Bucket e chave:** `scripts/criar-bucket-rustfs.ps1 -Cliente <cliente>`, da
-  máquina do dev, **pela tailnet** (Tailscale conectado). Depois, o bucket entra
+- **Bucket e chave:** pelo `provisionar.ps1` (que chama o
+  `scripts/criar-bucket-rustfs.ps1`), da máquina do dev, **pela tailnet**
+  (Tailscale conectado). Depois, o bucket entra
   no `MAPA_BUCKETS` dos Composes `backup-buckets` e `metricas` (`<cliente>=<cliente>`,
   com redeploy): bucket fora do mapa não tem backup. Upload direto do navegador
   (`PUT` assinado) exige a origem do front no `RUSTFS_CORS_ALLOWED_ORIGINS` do
@@ -195,7 +200,8 @@ domínio, Schedule Job, variável de produção, Auto Deploy). Passo a passo:
 - login **e** uma tela de dados abrem sem erro no console, inclusive no Safari
   (cookie entre `<cliente>.` e `api-<cliente>.`);
 - upload e download de arquivo funcionam;
-- o script do Doppler terminou com todas as chaves dos blocos gravadas;
+- o `provisionar.ps1` terminou com `Pronto`;
+- o login aceita 5 senhas erradas por pessoa, não para todos (`licoes.md`, L9);
 - cron: o processo 1 é `sleep infinity`, e o Schedule Job roda à mão;
 - o primeiro backup do banco está no R2, cifrado.
 

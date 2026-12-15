@@ -18,7 +18,7 @@ servidor (`letsupdev/migracao-dokploy`). Quando este guia cita `docs/...` sem di
 | Quem | Faz | Nunca |
 |---|---|---|
 | Claude, pelo MCP | Cria o que ainda não existe (projeto, configs, Applications, tag) sem pedir. Pede confirmação **por pacote** para toda ação crítica: deploy, domínio, Schedule Job, variável de produção, Trusted IPs, Auto Deploy, apagar o `dev` e o `stg` do Doppler | Ler valor de segredo, criar token, gravar valor real, regravar a aba Environment de uma Application depois que você colou um segredo nela |
-| Você | Valores reais (pelo `scripts/enviar-envs-doppler.ps1`), tokens, a senha do banco, o Cloudflare, os scripts, o cofre e o push | Colar segredo ou token no chat ou em commit |
+| Você | O `scripts/provisionar.ps1` (banco, usuários de leitura, valores no Doppler, bucket e token, sem nenhum segredo na tela), o Cloudflare, o Databasus, o cofre e o push | Colar segredo ou token no chat ou em commit |
 
 **Pacote** é uma lista que nomeia cada ação e o alvo, de um projeto e de uma etapa. O seu "sim" vale só para
 aquela lista. Apagar qualquer coisa é sempre uma ação por vez, cada uma com o seu "sim".
@@ -30,8 +30,12 @@ aquela lista. Apagar qualquer coisa é sempre uma ação por vez, cada uma com o
 - **MCP do Dokploy** instalado, com `DOKPLOY_URL=https://up.tail2fa376.ts.net` (`docs/13-mcp-dokploy.md`).
 - **MCP do Doppler** instalado e com login (`docs/14-doppler.md`, seção 1), e acesso ao painel da workplace
   **UP Desenvolvedora**, com permissão para criar projetos e service tokens.
-- **CLI do Doppler** na sua máquina, com login (`doppler login`): é por ele que o script grava os valores.
-- **Acesso ao cofre** do time. Senhas, segredos e a chave do bucket vão para ele.
+- **CLI do Doppler** na sua máquina, com login (`doppler login`): é por ele que o `provisionar.ps1` grava os
+  valores e cria o token.
+- **Chave da API do Dokploy:** no painel, **Settings → Profile → API/CLI → Generate** (a mesma do MCP serve). O
+  `provisionar.ps1` a pede sem eco.
+- **Acesso ao cofre** do time: a conta e a chave raiz do storage saem dele, e as senhas do `backup_ro` e do
+  `consulta` vão para ele.
 - **O repositório no GitHub** da `letsupdev`, criado a partir deste template, com o `deploy/Dockerfile`
   conferido na sua máquina (seção 6).
 
@@ -47,28 +51,18 @@ aquela lista. Apagar qualquer coisa é sempre uma ação por vez, cada uma com o
 No código, antes do primeiro deploy, troque o `cookiePrefix` de `app` para `<cliente>` em
 `server/src/modules/auth/auth.ts`.
 
-### Gerar uma senha
-
-Para a senha do banco e as do `backup_ro` e do `consulta`, no PowerShell (a saída fica só no seu terminal):
-
-```powershell
-$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') })
-```
-
 ### A ordem
 
 | # | Passo | Quem | Seção |
 |---|---|---|---|
 | 1 | Projeto e configs no Doppler, com os IPs do servidor | Claude | 1.1 |
-| 2 | Projeto, tag e banco no Dokploy | Claude e você | 2.1 e 2.2 |
-| 3 | Applications, sem deploy | Claude | 2.3 |
-| 4 | DNS e certificado | Você | 3 |
-| 5 | Bucket e chave | Você | 4 |
-| 6 | Variáveis no Doppler (script) e o token | Você | 1.2 a 1.4 |
-| 7 | Domínios e primeiro deploy | Claude, com confirmação | 2.4 e 2.5 |
-| 8 | Usuários do banco, backup e cofre | Claude e você | 5 |
-| 9 | Conferência ao subir | Claude e você | 7 |
-| 10 | Retirada do `0.0.0.0/0` e Auto Deploy | Claude, com confirmação | 1.5 e 2.6 |
+| 2 | Projeto, tag e Applications no Dokploy, sem deploy | Claude | 2.1 e 2.3 |
+| 3 | DNS e certificado | Você | 3 |
+| 4 | `provisionar.ps1`: banco, valores no Doppler, bucket, usuários de leitura e token | Você | 4 |
+| 5 | Backup do bucket e do banco (`MAPA_BUCKETS` e Databasus) | Você | 4.2 e 5 |
+| 6 | Domínios e primeiro deploy | Claude, com confirmação | 2.4 e 2.5 |
+| 7 | Conferência ao subir | Claude e você | 7 |
+| 8 | Retirada do `0.0.0.0/0` e Auto Deploy | Claude, com confirmação | 1.5 e 2.6 |
 
 ## 1. Doppler
 
@@ -94,14 +88,15 @@ O `0.0.0.0/0` fica até o fim (seção 1.5). Enquanto ele estiver lá, o MCP e o
 ### 1.2 Os blocos (no repositório)
 
 As variáveis de produção de cada config ficam em `deploy/doppler/<config>.env.example`, sem segredo. Neste
-template é só o `deploy/doppler/prd_api.env.example`. Cada linha diz o que o script faz com a chave:
+template é só o `deploy/doppler/prd_api.env.example`. Cada linha diz o que o script faz com a chave (quem grava
+é o `scripts/enviar-envs-doppler.ps1`, chamado pelo `provisionar.ps1`):
 
 | No bloco | O script |
 |---|---|
 | `NOME=valor` | Grava o valor como está; `<cliente>` vira o `-Cliente` |
 | `NOME=` | Grava vazio (desligado) |
 | `NOME=GERAR` | Gera um segredo aleatório (32 bytes em hexadecimal): `BETTER_AUTH_SECRET`, `INTEGRATION_API_KEY` |
-| `NOME=PEDIR` | Pede o valor, sem eco: `DATABASE_URL`, `S3_SECRET_ACCESS_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` |
+| `NOME=PEDIR` | Pede o valor, sem eco: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`. A `DATABASE_URL` e o `S3_SECRET_ACCESS_KEY` também são `PEDIR`, mas o `provisionar.ps1` os informa: a URL vem do banco, e o segredo, gerado por ele |
 
 - `S3_ENDPOINT` é o endereço que o navegador alcança: o link assinado sai dele. `S3_INTERNAL_ENDPOINT` é o das
   operações do servidor (gravar, apagar), pela rede interna, sem passar pelo Cloudflare.
@@ -111,43 +106,38 @@ template é só o `deploy/doppler/prd_api.env.example`. Cada linha diz o que o s
 - Valor usado por duas ou mais Applications vai num `deploy/doppler/prd.env.example` (a raiz), que o script
   grava primeiro.
 
-### 1.3 Levar as variáveis para o Doppler (você, depois do banco e do bucket)
+### 1.3 Os valores no Doppler (pelo `provisionar.ps1`)
 
-Tenha à mão a **Internal Connection URL** do `db` (Dokploy → projeto `<cliente>` → `db` → General; seção 2.2), o
-segredo do bucket (seção 4) e o e-mail e a senha do admin inicial (12+ caracteres). Na raiz do repositório:
+É a etapa 2 do `provisionar.ps1` (seção 4): ele chama o `scripts/enviar-envs-doppler.ps1` com a `DATABASE_URL` e o
+`S3_SECRET_ACCESS_KEY` já preenchidos.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\enviar-envs-doppler.ps1 -Cliente <cliente>
-```
-
-- Ele mostra o plano, só com os nomes (`grava` ou `mantém`), e pergunta `Gravar? (s/n)`. Responder `n` é o
-  ensaio: nada é gravado.
-- Os `PEDIR` são pedidos um por um, sem eco: cole com o botão direito. Nenhum valor aparece na tela nem vai para
-  a linha de comando.
-- O fim esperado é `Pronto: todas as chaves dos blocos estão no Doppler.`
-- **Rodar de novo é seguro:** ele só grava o que a config ainda não tem, e nenhum segredo muda. Para regravar
-  uma chave, passe `-Substituir NOME` (o `GERAR` gera outro valor; o `PEDIR` pede de novo). Trocar o
-  `BETTER_AUTH_SECRET` derruba todas as sessões.
-- **Admin inicial:** o seed só roda com o banco vazio. Depois do primeiro login, troque a senha no sistema e deixe
-  `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` vazias pelo painel do Doppler.
+- Ele mostra o plano, só com os nomes (`grava` ou `mantém`), e pergunta `Gravar? (s/n)`. Os `PEDIR` que sobram (o
+  e-mail e a senha do admin inicial, 12+ caracteres) são pedidos um por um, sem eco: cole com o botão direito.
+- **Rodar de novo é seguro:** só grava o que a config ainda não tem, e nenhum segredo muda. Para regravar uma
+  chave, rode o `enviar-envs-doppler.ps1 -Cliente <cliente> -Substituir NOME` sozinho (o `GERAR` gera outro valor;
+  o `PEDIR` pede de novo). Trocar o `BETTER_AUTH_SECRET` derruba todas as sessões.
+- **Variável nova depois da subida:** entra no bloco e no código, e o `provisionar.ps1` rodado de novo a grava (as
+  outras etapas encontram tudo pronto e seguem).
+- **Admin inicial:** a `SEED_ADMIN_PASSWORD` tem **12 caracteres ou mais**. Mais curta, a `api` não sobe
+  (`[env] SEED_ADMIN_PASSWORD: Too small` no log) e reinicia em ciclo: corrija o valor no painel do Doppler, e o
+  contêiner seguinte já sobe com ele, sem redeploy. O seed só roda com o banco vazio: depois que o admin existe,
+  mudar as duas chaves não muda nada (seção 2.5, "Admin errado"). Depois do primeiro login, troque a senha no
+  sistema e deixe `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` vazias pelo painel do Doppler.
 - `Sem acesso à config`: falta o `doppler login`, a config não existe (seção 1.1) ou o `0.0.0.0/0` já saiu dos
   Trusted IPs (seção 1.5): nesse caso, mude pelo painel.
 
 **Numa branch config, nunca apague uma chave que a raiz também tem:** a branch não volta ao valor da raiz, ela
 fica sem a chave (`docs/03`, parede 128). Valor comum muda na raiz.
 
-### 1.4 O token (você)
+### 1.4 O token (pelo `provisionar.ps1`)
 
-Um token só de leitura por branch config. No painel do Doppler: projeto `<cliente>` → `prd_api` → **Access** →
-**Service Tokens** → **Generate**, acesso **Read**, nome `dokploy-api`. Cole no Dokploy, na aba **Environment** da
-Application `api`, como uma linha só:
+É a etapa 5: para cada branch config `prd_<application>`, o token só de leitura `dokploy-<application>`, gravado
+como `DOPPLER_TOKEN` na aba **Environment** da Application. Ele não aparece na tela. Só grava com a aba vazia: se
+ela já tiver outra variável, a etapa é pulada e avisa.
 
-```env
-DOPPLER_TOKEN=<o token>
-```
-
-Salve. O token não passa pelo chat. A imagem já traz o `com-segredos`: com `DOPPLER_TOKEN`, o processo sobe pelo
-`doppler run`; sem ele, roda o comando direto. Token vazado: revogue no Doppler e gere outro.
+A imagem já traz o `com-segredos`: com `DOPPLER_TOKEN`, o processo sobe pelo `doppler run`; sem ele, roda o
+comando direto. Token vazado: revogue no Doppler (projeto → config → **Access** → **Service Tokens**), apague a
+linha da aba Environment e rode o `provisionar.ps1` de novo.
 
 ### 1.5 Retirada do `0.0.0.0/0` (Claude, por último)
 
@@ -176,30 +166,14 @@ e atribua a tag <dev> ao projeto (tag-all para o tagId; se a tag não existir, c
 A tag põe o projeto no filtro **Tag** do painel "Uso por projeto" do Grafana. Não precisa liberar o projeto a
 nenhum usuário: o painel usa a chave do dono, que vê todos os projetos.
 
-### 2.2 Banco (você cria, o Claude sobe)
+### 2.2 Banco (pelo `provisionar.ps1`)
 
-A senha do banco de produção não passa pelo Claude. No painel do Dokploy, projeto `<cliente>`, ambiente
-`production` → **Create Service** → **Database** → **PostgreSQL**:
-
-| Campo | Valor |
-|---|---|
-| Name | `db` |
-| App Name | `<cliente>-db` (o Dokploy acrescenta um sufixo) |
-| Database Name | `<cliente_db>` |
-| Database User | `<cliente_db>` |
-| Database Password | Gerada (seção 0, "Gerar uma senha"); vai para o cofre |
-| Docker Image | `postgres:18` |
-
-Crie **sem** deploy. Depois:
-
-```text
-No Dokploy, projeto <cliente>: ponha no db o limite de memória de 1073741824 bytes e faça o deploy
-(confirmação). Confira no log que o Postgres aceita conexões e me diga o App Name com o sufixo.
-```
+É a etapa 1 do `provisionar.ps1` (seção 4): o Postgres `db` (App Name `<cliente>-db`, banco e usuário
+`<cliente_db>`, `postgres:18`, limite de 1 GiB), com a senha gerada por ele, e o deploy. A senha não aparece: fica
+no Dokploy, e a `DATABASE_URL` vai direto para o Doppler.
 
 O nome do banco nunca pode ser igual a uma pasta da raiz da imagem (`app`, `server`, `usr`...): o Bun SQL lê o
-nome como caminho (`docs/03`, parede 135). A **Internal Connection URL** do `db` é o `DATABASE_URL` que o script
-do Doppler pede (seção 1.3).
+nome como caminho (`docs/03`, parede 135). O script recusa esses nomes.
 
 ### 2.3 Applications, sem deploy (Claude)
 
@@ -277,7 +251,7 @@ no front, os dois com Container Port 3000, HTTPS ligado, Certificate None, path 
 
 ### 2.5 Primeiro deploy (Claude, com confirmação)
 
-Só depois das variáveis no Doppler e do token (seções 1.3 e 1.4).
+Só depois do `provisionar.ps1` (seção 4), com o token gravado na `api`.
 
 ```text
 No Dokploy, projeto <cliente> (confirmação): 1 réplica e deploy na api; depois, 1 réplica e deploy no front.
@@ -287,6 +261,20 @@ Em cada um, espere o fim do build e confira no application-readLogs que o servi�
 
 No log da `api`, a primeira subida mostra as migrations, o `[seed] admin criado: <e-mail>` e a linha `API no ar`
 com `storage: on`. `Doppler Error` no começo do log é token errado ou IP fora dos Trusted IPs.
+
+**Admin errado** (e-mail digitado errado, senha esquecida): o seed não roda de novo, porque a base já tem usuário
+(`[seed] base já tem usuários` no log), e o sistema não troca e-mail, nem a própria senha sem a atual. No pgAdmin
+(seção 5.5), com o usuário dono do banco, veja o que foi gravado:
+
+```sql
+SELECT email, role, created_at FROM "user";
+```
+
+- **E-mail errado, senha conhecida:** `UPDATE "user" SET email = '<certo>' WHERE email = '<errado>';` e entre.
+- **Senha perdida, e o admin é o único usuário:** corrija `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` no Doppler,
+  rode `DELETE FROM "user";` (leva junto sessões, notificações e permissões, sem volta) e peça ao Claude o
+  redeploy da `api` (com confirmação). O log mostra de novo o `[seed] admin criado`.
+- **Já há outros usuários:** não apague. Outro admin define a senha pela tela de Usuários.
 
 ### 2.6 Auto Deploy (Claude, com confirmação, depois da conferência)
 
@@ -329,24 +317,49 @@ Decida antes, com o time (pendência 31 do central):
 Os domínios do Dokploy continuam com Certificate None (seção 2.4). Mais nomes, rotas e Paths:
 `docs/12-dominios-e-rotas.md`.
 
-## 4. Arquivos (bucket e chave)
+## 4. Provisionar (você, um comando)
 
-Um bucket `<cliente>` e uma chave `<cliente>`, com acesso só a ele. O script cria os dois pela API de
-administração do storage, pela tailnet, sem SSH. Rode na raiz deste repositório, com o Tailscale conectado:
+### 4.1 O `provisionar.ps1`
+
+Depois das seções 1.1, 2.1 e 2.3 (projeto e configs no Doppler, projeto e Applications no Dokploy). Na raiz do
+repositório, com o Tailscale conectado:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\criar-bucket-rustfs.ps1 -Cliente <cliente>
+powershell -ExecutionPolicy Bypass -File .\scripts\provisionar.ps1 -Cliente <cliente>
 ```
 
-- Ele pede a conta e a chave raiz do storage (no cofre), sem eco. Cole com o botão direito e confira os 48
-  asteriscos.
-- O fim esperado é `Autoteste da chave: ok`. O segredo aparece uma vez e já fica na área de transferência: guarde
-  no cofre; o script do Doppler o pede como `S3_SECRET_ACCESS_KEY` (seção 1.3). Nunca no chat.
-- Rodar de novo é seguro: o segredo de uma chave existente não muda. Mensagens de erro e o que fazer:
-  `docs/guia.md`, seção 5, "Bucket e chave do projeto no RustFS".
-- O script é uma cópia do `scripts/criar-bucket-rustfs.ps1` do central, que é a fonte da verdade.
+Ele pede, sem eco, a chave da API do Dokploy e a conta e a chave raiz do storage (no cofre; cole com o botão
+direito). Mostra o plano e pergunta `Seguir? (s/n)`: `n` não faz nada. As etapas, nesta ordem:
 
-Depois do script, no painel do Dokploy (o Environment dos Composes tem segredos, então é você quem edita):
+| # | Etapa | O que fica pronto |
+|---|---|---|
+| 1 | Banco | O `db` no ar, com a senha gerada pelo script (seção 2.2) |
+| 2 | Doppler | Todas as chaves dos blocos, com a `DATABASE_URL` do banco e o `S3_SECRET_ACCESS_KEY` gerado (seção 1.3) |
+| 3 | Bucket e chave | O bucket `<cliente>` e a chave `<cliente>`, com acesso só a ele e o segredo que está no Doppler |
+| 4 | `backup_ro` e `consulta` | Os dois usuários só de leitura, pela Application temporária `usuarios-db`, apagada no fim (seção 5.1) |
+| 5 | Token | O `DOPPLER_TOKEN` na aba Environment de cada Application com config (seção 1.4) |
+
+- **Nenhum segredo aparece**, fora as senhas do `backup_ro` e do `consulta`, uma vez, no bloco do fim: leve ao
+  cofre e ao Databasus (seção 5.2). Nunca no chat.
+- **Rodar de novo é seguro:** cada etapa encontra o que já existe e segue. O `backup_ro` e o `consulta` só são
+  refeitos com `-Usuarios` (senhas novas: refaça o cadastro do Databasus).
+- **O segredo do bucket vai para o Doppler antes da chave:** se a etapa 3 falhar, rodar de novo usa o mesmo
+  segredo. O autoteste da chave roda sempre com o segredo do Doppler e prova que os dois combinam.
+- Mais de um bucket: `-Buckets <cliente>,<cliente>-midia`.
+- **Mensagens de erro e o que fazer:**
+  - `Dokploy recusou a chave da API`: gere outra (seção 0).
+  - `Ainda há uma Application usuarios-db`: uma rodada anterior parou no meio. Apague-a no painel (o Environment
+    dela tem senhas) e rode de novo.
+  - `Autoteste da chave com o segredo do Doppler falhou`: a chave `<cliente>` já existia no storage, com outro
+    segredo. Apague a chave no console do storage (pela tailnet) e rode de novo.
+  - `O Doppler não foi gravado`: você respondeu `n` no `Gravar? (s/n)`. O banco fica; rode de novo.
+  - Bucket e chave: `docs/guia.md`, seção 5, "Bucket e chave do projeto no RustFS".
+- O `scripts/criar-bucket-rustfs.ps1` e o `scripts/enviar-envs-doppler.ps1` também rodam sozinhos. O primeiro é
+  uma cópia do script do central, que é a fonte da verdade.
+
+### 4.2 Depois do script, no painel do Dokploy
+
+O Environment dos Composes tem segredos, então é você quem edita:
 
 1. **Backup e painel de uso:** projeto `infra` → Compose `backup-buckets` → **Environment** → acrescente
    `,<cliente>=<cliente>` ao fim do `MAPA_BUCKETS` (formato `bucket=cliente`, separado por vírgula, sem espaço)
@@ -368,42 +381,14 @@ O backup lê o banco com o usuário `backup_ro`; o time consulta com o `consulta
 
 ### 5.1 Usuários `backup_ro` e `consulta`
 
-Pela Application temporária `usuarios-db`, sem SSH. O Claude monta, você cola as senhas.
-
-```text
-No Dokploy, projeto <cliente>, crie a Application usuarios-db (appName <cliente>-usuarios-db), Provider Docker
-com a imagem postgres:18 (usuário, senha e registry vazios), Auto Deploy desligado, 134217728 bytes, File Mount
-/scripts/criar-backup-ro-dokploy.sh com o conteúdo de scripts/criar-backup-ro-dokploy.sh deste repositório,
-Run Command "sh" com o argumento /scripts/criar-backup-ro-dokploy.sh e Restart Policy {"Condition":"none"}.
-Não faça deploy: eu colo o Environment.
-```
-
-Você, na aba **Environment** da `usuarios-db`:
-
-```env
-BACKUP_RO_SENHA=<senha nova>
-CONSULTA_SENHA=<outra senha nova>
-BANCO_1=<Internal Connection URL do db>
-```
-
-Gere as duas senhas (seção 0, "Gerar uma senha") e guarde no cofre. Depois:
-
-```text
-No Dokploy, projeto <cliente> (confirmação): deploy da usuarios-db. Confira no log "[ok]" e
-"== FIM: 1 banco(s) ok, 0 falha(s) ==".
-```
-
-Com o `== FIM` sem falha, apague a `usuarios-db` (o Environment dela tem a URL do banco com a senha do dono):
-
-```text
-No Dokploy, projeto <cliente>: apague a Application usuarios-db (confirmação).
-```
-
-Rodar de novo é seguro: o usuário só é criado se não existir, e a senha e as permissões são reaplicadas.
+São a etapa 4 do `provisionar.ps1` (seção 4.1): a Application temporária `usuarios-db` (imagem `postgres:18`,
+com o `scripts/criar-backup-ro-dokploy.sh`) é criada, roda e é apagada, e as duas senhas aparecem no bloco do fim.
+O usuário só é criado se não existir; a senha e as permissões são reaplicadas a cada rodada (`-Usuarios`).
 
 ### 5.2 Cadastro no Databasus (você)
 
-Painel `https://up.tail2fa376.ts.net:4005` → **Databases** → novo → **PostgreSQL**:
+Painel `https://up.tail2fa376.ts.net:4005` → **Databases** → novo → **PostgreSQL**. O bloco do fim do
+`provisionar.ps1` traz os campos de conexão nesta ordem:
 
 | Campo | Valor |
 |---|---|
@@ -439,9 +424,26 @@ O primeiro tem de mostrar `50 47 52 53 55 53 30 31` (`PGRSUS01`), e o segundo, `
 
 ### 5.4 Cofre
 
-Ao fim, o cofre do time tem, para `<cliente>`: a senha do dono do `db`, a do `backup_ro`, a do `consulta` e o
-segredo da chave do storage. Os segredos gerados pelo script (`BETTER_AUTH_SECRET`, `INTEGRATION_API_KEY`) ficam só
-no Doppler, e o token também não precisa ir: um token perdido se gera de novo.
+Ao fim, o cofre do time tem, para `<cliente>`, as senhas do `backup_ro` e do `consulta`. O resto fica onde é
+usado, sem cópia: a senha do dono do `db` no Dokploy, e os segredos gerados (`BETTER_AUTH_SECRET`,
+`INTEGRATION_API_KEY`, o segredo da chave do storage) e o token no Doppler. Um token perdido se gera de novo.
+
+### 5.5 pgAdmin (você)
+
+Painel `https://up.tail2fa376.ts.net:5050`, com o Tailscale conectado e a sua conta. Na conexão (o formulário do
+Query Tool Workspace, ou **Register → Server**):
+
+| Campo | Valor |
+|---|---|
+| Server Name | `<cliente>` |
+| Host name/address | O App Name do `db`, com o sufixo (ex.: `<cliente>-db-abc123`) |
+| Porta | `5432` |
+| Banco de dados | `<cliente_db>` |
+| Usuário | `consulta`, com a senha do cofre (só leitura). Para corrigir dado, o dono, `<cliente_db>`, com a senha do Dokploy (projeto → `db` → **Internal Credentials**) |
+| Role | Vazio |
+| Modo SSL (`sslmode`) | `disable`: a rede é interna, sem TLS |
+
+Nenhuma dessas senhas vai para o chat.
 
 ## 6. Imagens Docker
 
@@ -518,9 +520,11 @@ Você, no navegador:
 - login **e** uma tela de dados abrem sem erro no console, inclusive no Safari (o cookie vai entre
   `<cliente>.` e `api-<cliente>.`);
 - abrir um chamado com foto e ver a foto: prova a gravação pelo endereço interno e o link assinado pelo público;
+- o login aceita 5 senhas erradas em 5 minutos **por pessoa**; passou disso, `429` até a janela fechar. Se uma
+  pessoa errando barra o login de todas, o IP do cliente não está chegando (`.claude/rules/licoes.md`, L9);
 - cron: **Run Manually** no Schedule Job, com o resultado no log.
 
-E no seu terminal, o script do Doppler terminou com `Pronto` (seção 1.3), antes da retirada do `0.0.0.0/0`.
+E no seu terminal, o `provisionar.ps1` terminou com `Pronto` (seção 4.1), antes da retirada do `0.0.0.0/0`.
 
 ### 7.2 Domínios e rotas
 

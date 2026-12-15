@@ -192,8 +192,9 @@ Dokploy, com os segredos no Doppler. O passo a passo, do repositório criado at�
 o sistema no ar e com backup, está em [`docs/projeto-novo.md`](docs/projeto-novo.md).
 
 As variáveis de produção da `api` ficam em `deploy/doppler/prd_api.env.example`
-(sem segredo), e o `scripts/enviar-envs-doppler.ps1` leva tudo para o Doppler,
-gerando os segredos e pedindo o resto sem eco.
+(sem segredo). O `scripts/provisionar.ps1` monta o resto de uma vez, da máquina
+do dev: o banco, os valores no Doppler (gera os segredos e pede o resto sem
+eco), o bucket e a chave do storage, os usuários só de leitura e o token.
 
 > **`VITE_API_URL` é build-arg, não variável de runtime.** O Vite injeta o valor
 > no bundle na hora do build; definida só em runtime, ela não chega ao código e
