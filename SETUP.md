@@ -114,10 +114,12 @@ O que funciona é **copiar o arquivo** da outra árvore. `git checkout` com
 git fetch template
 
 # 1. Ver o que mudou no template desde a sua cópia:
-git diff HEAD template/main -- .claude/rules/ AGENTS.md
+git diff HEAD template/main -- .claude/ AGENTS.md scripts/
 
 # 2. Trazer só o que interessa (um caminho por vez, revisando o diff antes):
 git checkout template/main -- .claude/rules/
+git checkout template/main -- .claude/settings.json
+git checkout template/main -- scripts/bump.mjs
 git checkout template/main -- .github/workflows/ci.yml
 
 # 3. Os arquivos chegam staged. Confira e commite:
@@ -125,12 +127,27 @@ git status
 git commit -m "chore: atualiza as rules a partir do template"
 ```
 
-Serve bem para o que o projeto derivado **não** costuma editar: `.claude/rules/**`,
-`AGENTS.md`, `.github/workflows/`, `eslint.config`, `.prettierrc`,
-`.gitattributes`. É justamente onde o template evolui.
+Serve bem para o que o projeto derivado **não** costuma editar:
+`.claude/rules/**`, `.claude/settings.json`, `scripts/bump.mjs`, `AGENTS.md`,
+`.github/workflows/`, `eslint.config`, `.prettierrc`, `.gitattributes`. É
+justamente onde o template evolui.
+
+`AGENTS.md` só pode vir inteiro se o projeto não o tiver customizado — o
+`checkout` sobrescreve o arquivo, não mescla. Customizou? Leia o diff e porte o
+bullet à mão.
+
+Depois de trazer `.claude/settings.json` pela primeira vez, cada pessoa do time
+abre `/hooks` uma vez no Claude Code, ou reinicia. O arquivo fica no disco e os
+hooks não carregam até isso acontecer — o observador de configuração só vigia
+diretórios que já tinham arquivo de settings quando a sessão abriu.
 
 Para **código** (`client/src`, `server/src`), isto sobrescreve o arquivo
 inteiro e apaga o que o projeto fez. Ali, leia o diff e porte a mudança à mão.
+
+**Nunca** traga `client/package.json` nem `server/package.json`: eles carregam a
+versão e as dependências **do seu projeto**. Puxar sobrescreve as duas coisas de
+uma vez. Dependência nova que o template adotou entra com `pnpm add`, lendo o
+diff para saber qual é.
 
 #### Veio de `git clone` (caminho B)
 
@@ -147,10 +164,13 @@ que você quer.
 
 #### Em qualquer um dos dois
 
-O template não versiona (`AGENTS.md` §2), então não existe tag ou release para
-comparar: o que você tem é o diff. Traga uma mudança por commit, com o motivo
-na mensagem — seis meses depois, `git log` é o único registro de por que aquele
-arquivo veio de fora.
+Não existe tag nem release no template para comparar: o que você tem é o diff.
+A versão em `client/package.json` **não** serve de referência — ela conta a
+história do projeto onde foi bumpada, e a sua diverge da do Rubik desde o
+primeiro commit seu. Por isso ela não entra no `checkout` (ver acima).
+
+Traga uma mudança por commit, com o motivo na mensagem — seis meses depois,
+`git log` é o único registro de por que aquele arquivo veio de fora.
 
 ---
 
@@ -285,19 +305,26 @@ Nesta ordem, porque a primeira etapa muda o que aparece na tela:
 
 1. **Remova o que o projeto não usa.** Cada feature é um módulo isolado: apague
    `server/src/modules/<feature>/`, `client/src/modules/<feature>/`, a entrada em
-   `client/src/shared/layouts/navigation.ts` e a seção correspondente em
+   `client/src/shared/navigation.ts` e a seção correspondente em
    `client/src/modules/guide/types/guideContent.ts`. Candidatos típicos:
-   `tickets`, `audit`, `notifications`.
+   `tickets`, `audit`, `notifications`, `news`.
 2. **Renomeie a aplicação.** `name` nos três `package.json`, o título em
    `client/index.html`, `AppLogo` e o nome do banco (`rubikdb`) no compose.
-3. **Zere a versão.** `client/package.json` para `0.1.0` — é de lá que sai o
-   número no rodapé da sidebar, e o histórico de versão do template não é o do
-   projeto novo.
+3. **Zere a versão e as novidades, juntas.** `client/package.json` para `0.1.0`
+   — é de lá que sai o número no rodapé da sidebar, e o histórico de versão do
+   template não é o do projeto novo. No mesmo passo, esvazie
+   `NEWS_ENTRIES` em `client/src/modules/news/types/newsContent.ts` e apague os
+   mocks de `client/src/modules/news/components/demos/`: as entradas que vêm no
+   template descrevem versões do **Rubik**, e deixá-las anunciaria ao seu
+   cliente melhorias de outro produto. A aba trata lista vazia e mostra "Nenhuma
+   novidade publicada ainda."
 4. **Leia `AGENTS.md`.** Normativo do repositório: checklist de entrega e
    roteamento das regras de `.claude/rules/**`. Vale no derivado igual.
 
 Feature nova visível ao usuário exige seção na aba "Como usar" antes de ser
-considerada pronta — `.claude/rules/client/guide.md`.
+considerada pronta (`.claude/rules/client/guide.md`), e entrada na aba
+"Novidades" na mesma entrega (`.claude/rules/client/novidades.md`). O guia
+descreve a tela de hoje; Novidades registra o que mudou naquela versão.
 
 ---
 
