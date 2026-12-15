@@ -20,6 +20,9 @@
  * `JSON.stringify`: o arquivo é indentado com tab, e reserializar devolveria
  * espaços — o `prettier --check` do CI reprovaria o próprio bump.
  *
+ * Depois de bumpar, avisa se a aba Novidades não tem entrada para a versão
+ * nova (`.claude/rules/client/novidades.md`). Aviso, nunca bloqueio.
+ *
  * yagni: só patch. Minor e major continuam na mão, porque a intenção
  * (`feat` vs `fix`) não está no diff — está na cabeça de quem escreveu. Se um
  * projeto derivado quiser inferir, o lugar é aqui, lendo a mensagem de commit.
@@ -31,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkgPath = join(raiz, 'client', 'package.json');
+const newsPath = join(raiz, 'client', 'src', 'modules', 'news', 'types', 'newsContent.ts');
 const VERSAO_RE = /("version":\s*")(\d+)\.(\d+)\.(\d+)(")/;
 
 function git(...args) {
@@ -47,6 +51,24 @@ function lerVersao(conteudo) {
 		return null;
 	}
 	return `${achado[2]}.${achado[3]}.${achado[4]}`;
+}
+
+/**
+ * Se a aba Novidades já tem entrada para a versão nova.
+ *
+ * Grep, e não import: o arquivo é TypeScript com JSX importado dentro, e este
+ * script roda em Node puro, sem transpilador.
+ *
+ * Devolve `true` quando o arquivo não existe — projeto derivado pode ter
+ * removido a aba, e cobrar entrada numa tela que não existe é ruído.
+ */
+function temEntradaDeNovidade(versao) {
+	try {
+		const conteudo = readFileSync(newsPath, 'utf8');
+		return new RegExp(`version:\\s*'${versao.replace(/\./g, '\\.')}'`).test(conteudo);
+	} catch {
+		return true;
+	}
 }
 
 try {
@@ -66,7 +88,22 @@ try {
 	const nova = `${maior}.${menor}.${patch + 1}`;
 
 	writeFileSync(pkgPath, atual.replace(VERSAO_RE, `$1${nova}$5`));
-	process.stdout.write(JSON.stringify({ systemMessage: `versão ${versaoAtual} → ${nova}` }));
+
+	const linhas = [`versão ${versaoAtual} → ${nova}`];
+
+	/*
+	 * Avisa, não bloqueia: nem todo bump gera valor para quem usa o sistema, e
+	 * julgar isso é a única parte do processo que um script não sabe fazer. O
+	 * aviso existe para que não documentar seja uma decisão, não um
+	 * esquecimento (`.claude/rules/client/novidades.md`).
+	 */
+	if (!temEntradaDeNovidade(nova)) {
+		linhas.push(
+			`⚠ sem entrada em Novidades para ${nova} — se a mudança é visível ao usuário, acrescente em client/src/modules/news/types/newsContent.ts`,
+		);
+	}
+
+	process.stdout.write(JSON.stringify({ systemMessage: linhas.join('\n') }));
 } catch {
 	// Sem git, sem HEAD, sem o arquivo: não há o que versionar, e um turno do
 	// Claude Code não é lugar de descobrir isso com stack trace.

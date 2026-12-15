@@ -13,6 +13,7 @@ import {
 	SidebarRail,
 	useSidebar,
 } from '@/shared/components/ui/sidebar';
+import { useUnseenNews } from '@/modules/news/hooks/useUnseenNews';
 import { useUnseenResolved } from '@/modules/tickets/hooks/useUnseenResolved';
 import { NavGroupItem } from '@/shared/layouts/NavGroupItem';
 import { NavLinkItem } from '@/shared/layouts/NavLinkItem';
@@ -26,8 +27,18 @@ export function AppSidebar() {
 	// A rota exige admin: sem isto o refetch periódico viraria um 403 a cada
 	// 30 segundos para todo usuário comum.
 	const { data: unseen } = useUnseenResolved(isAdmin);
+	// Mesma razão para o `isAdmin`, embora esta não tenha refetch periódico: o
+	// 403 viria uma vez por carga da aplicação para todo usuário comum.
+	const { count: unseenNews } = useUnseenNews(isAdmin);
 
-	const unseenResolved = unseen?.count ?? 0;
+	/**
+	 * Aviso por item do rodapé. Lookup em vez de ternário encadeado: com duas
+	 * abas avisando, a cadeia já pedia leitura em vez de consulta.
+	 */
+	const footerBadges: Partial<Record<string, number>> = {
+		'/tickets': unseen?.count ?? 0,
+		'/news': unseenNews,
+	};
 
 	/*
 	 * Um item com filhos só aparece se sobrar ao menos um filho liberado. Quem
@@ -83,9 +94,7 @@ export function AppSidebar() {
 						<NavLinkItem
 							key={item.to}
 							item={item}
-							// O aviso é dos chamados resolvidos do próprio usuário; os
-							// demais itens do rodapé não têm novidade a sinalizar.
-							badge={item.to === '/tickets' ? unseenResolved : 0}
+							badge={footerBadges[item.to] ?? 0}
 							onNavigate={closeOnMobile}
 						/>
 					))}

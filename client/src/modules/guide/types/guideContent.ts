@@ -5,6 +5,7 @@ import {
 	IdCardIcon,
 	LogInIcon,
 	ScrollTextIcon,
+	SparklesIcon,
 	UserRoundIcon,
 	UsersIcon,
 } from 'lucide-react';
@@ -207,6 +208,43 @@ export const GUIDE_SECTIONS: GuideSection[] = [
 			title: 'A aba é só de administradores',
 			description:
 				'Apenas administradores enxergam esta aba e abrem chamados; quem tem acesso vê os chamados de todos. O chamado não pode ser editado nem apagado depois de enviado, e quem o marca como resolvido e escreve a resposta é a equipe de atendimento, fora desta tela — nem todo chamado resolvido traz resposta escrita. Não escreva senhas nem dados pessoais no título, e confira a foto antes de anexá-la.',
+		},
+	},
+	{
+		id: 'novidades',
+		group: 'Administração',
+		label: 'Novidades',
+		title: 'Novidades',
+		description: 'O que mudou no sistema a cada versão, com exemplo de como fica na tela.',
+		icon: SparklesIcon,
+		to: '/news',
+		adminOnly: true,
+		steps: [
+			{
+				title: 'Abra a aba Novidades',
+				description:
+					'Ela fica no rodapé do menu lateral, logo abaixo de "Suporte". A lista traz uma versão por bloco, da mais recente para a mais antiga.',
+			},
+			{
+				title: 'Veja o que há de novo',
+				description:
+					'Quando houver algo que você ainda não leu, um número vermelho aparece ao lado de "Novidades" no menu — ele conta as versões, não as mudanças. O número some assim que você abre a aba.',
+			},
+			{
+				title: 'Leia cada mudança',
+				description:
+					'Dentro da versão, cada mudança traz uma etiqueta dizendo se é Novidade, Melhoria ou Correção, uma explicação curta e, quando faz sentido, um exemplo de como aquilo aparece na tela.',
+			},
+			{
+				title: 'Confira em que versão você está',
+				description:
+					'O número da versão em uso fica no rodapé do menu lateral, abaixo do seu nome. Compare com o bloco do topo da lista para saber se já recebeu a última melhoria.',
+			},
+		],
+		note: {
+			title: 'Nem toda versão aparece aqui',
+			description:
+				'Só entram as versões que mudaram algo que você percebe. Ajustes internos, que não alteram nenhuma tela, não viram novidade — por isso a numeração das versões pode pular. O exemplo mostrado em cada mudança é apenas ilustração: não dá para clicar nele.',
 		},
 	},
 	{

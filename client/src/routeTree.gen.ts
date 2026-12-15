@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AuthGuideRouteImport } from './routes/_auth/guide'
 import { Route as AuthInicioRouteImport } from './routes/_auth/inicio'
+import { Route as AuthNewsRouteImport } from './routes/_auth/news'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
 import { Route as AuthProfileRouteImport } from './routes/_auth/profile'
 import { Route as AuthTicketsRouteImport } from './routes/_auth/tickets'
@@ -38,6 +39,11 @@ const AuthGuideRoute = AuthGuideRouteImport.update({
 const AuthInicioRoute = AuthInicioRouteImport.update({
   id: '/inicio',
   path: '/inicio',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthNewsRoute = AuthNewsRouteImport.update({
+  id: '/news',
+  path: '/news',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthNotificationsRoute = AuthNotificationsRouteImport.update({
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/guide': typeof AuthGuideRoute
   '/inicio': typeof AuthInicioRoute
+  '/news': typeof AuthNewsRoute
   '/notifications': typeof AuthNotificationsRoute
   '/profile': typeof AuthProfileRoute
   '/tickets': typeof AuthTicketsRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/guide': typeof AuthGuideRoute
   '/inicio': typeof AuthInicioRoute
+  '/news': typeof AuthNewsRoute
   '/notifications': typeof AuthNotificationsRoute
   '/profile': typeof AuthProfileRoute
   '/tickets': typeof AuthTicketsRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/_auth/guide': typeof AuthGuideRoute
   '/_auth/inicio': typeof AuthInicioRoute
+  '/_auth/news': typeof AuthNewsRoute
   '/_auth/notifications': typeof AuthNotificationsRoute
   '/_auth/profile': typeof AuthProfileRoute
   '/_auth/tickets': typeof AuthTicketsRoute
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/'
     | '/guide'
     | '/inicio'
+    | '/news'
     | '/notifications'
     | '/profile'
     | '/tickets'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/'
     | '/guide'
     | '/inicio'
+    | '/news'
     | '/notifications'
     | '/profile'
     | '/tickets'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_auth/guide'
     | '/_auth/inicio'
+    | '/_auth/news'
     | '/_auth/notifications'
     | '/_auth/profile'
     | '/_auth/tickets'
@@ -187,6 +199,13 @@ declare module '@tanstack/react-router' {
       path: '/inicio'
       fullPath: '/inicio'
       preLoaderRoute: typeof AuthInicioRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/news': {
+      id: '/_auth/news'
+      path: '/news'
+      fullPath: '/news'
+      preLoaderRoute: typeof AuthNewsRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/notifications': {
@@ -244,6 +263,7 @@ declare module '@tanstack/react-router' {
 interface AuthRouteChildren {
   AuthGuideRoute: typeof AuthGuideRoute
   AuthInicioRoute: typeof AuthInicioRoute
+  AuthNewsRoute: typeof AuthNewsRoute
   AuthNotificationsRoute: typeof AuthNotificationsRoute
   AuthProfileRoute: typeof AuthProfileRoute
   AuthTicketsRoute: typeof AuthTicketsRoute
@@ -256,6 +276,7 @@ interface AuthRouteChildren {
 const AuthRouteChildren: AuthRouteChildren = {
   AuthGuideRoute: AuthGuideRoute,
   AuthInicioRoute: AuthInicioRoute,
+  AuthNewsRoute: AuthNewsRoute,
   AuthNotificationsRoute: AuthNotificationsRoute,
   AuthProfileRoute: AuthProfileRoute,
   AuthTicketsRoute: AuthTicketsRoute,

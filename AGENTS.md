@@ -41,6 +41,11 @@ nunca uma seção aqui.
 - [ ] Backend: erros via exceptions do Nest, nunca string genérica.
 - [ ] Sem feature/validação/log que o usuário não pediu.
 - [ ] Corrigiu bug que não estava catalogado? Entrada em `.claude/rules/licoes.md`.
+- [ ] Mudança que o usuário **percebe**? Seção no guia
+      (`.claude/rules/client/guide.md`) **e** entrada em Novidades
+      (`.claude/rules/client/novidades.md`). O guia descreve a tela de hoje;
+      Novidades registra o que mudou naquela versão. Mudança invisível ao
+      usuário não leva nenhuma das duas.
 - [ ] `pnpm check` passa.
 
 ## 2. Decisões fixas (não reabrir)
@@ -82,6 +87,8 @@ nunca uma seção aqui.
   pula número sem motivo. Minor e major continuam manuais — a intenção não está
   no diff. Não há portão de CI cobrando bump; o hook é o mecanismo, e
   `--no-verify` não existe para ele porque ele não bloqueia nada.
+  A versão é também a chave da aba Novidades: o mesmo script avisa quando ela
+  subiu sem entrada correspondente (`.claude/rules/client/novidades.md`).
 - **Template não tem teste automatizado, e isso é decisão.** Sem `jest`, sem
   `supertest`, sem `@nestjs/testing`, sem script `test` — foram removidos de
   propósito. Não os reinstale "para começar certo": o que valia era o dilema
@@ -195,6 +202,7 @@ Nada carrega "por precaução". Pela tarefa:
 | Arquivo de rota, `beforeLoad`, `loader` | `.claude/rules/client/routes.md` |
 | Tailwind, token, shadcn, responsivo, a11y | `.claude/rules/client/styling.md` |
 | Feature nova visível ao usuário | `.claude/rules/client/guide.md` |
+| Melhoria que o usuário percebe — registro por versão | `.claude/rules/client/novidades.md` |
 | Log, erro, correlação, observabilidade | `.claude/rules/observabilidade.md` |
 | Decidir/mudar arquitetura | §2 deste arquivo — decisão fixa, não reabrir |
 
