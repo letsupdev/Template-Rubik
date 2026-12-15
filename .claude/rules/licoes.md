@@ -240,6 +240,34 @@ que casasse `/[\\/](react|react-dom|scheduler)[\\/]/`, e
   (`pnpm --filter client preview`) e conferir o console sem erro; e
   `grep -l "floating-ui" client/dist/assets/react-*.js` não acha nada.
 
+## L9. Atrás do Cloudflare, o IP do cliente vem do `cf-connecting-ip`, pelo `clientIp`
+
+**Erro real:** no primeiro deploy de um projeto derivado (excelsior,
+15/12/2026), a pessoa foi barrada no login pelo limite de 5 tentativas em 5
+minutos (`rateLimit.customRules` em `server/src/modules/auth/auth.ts`). O
+limite era um só para todo mundo: atrás de Cloudflare → Traefik, o
+`X-Forwarded-For` chega com dois endereços (o do usuário e o do Cloudflare), e o
+Better Auth ignora cabeçalho com mais de um endereço quando não há
+`trustedProxies`. Sem IP, ele conta todas as requisições da rota num balde só.
+O mesmo teste mostrou o `ThrottlerGuard` global (100 por minuto) e a auditoria
+(`ipAddress`) usando o `req.ip`, que em produção é o IP do Traefik para todos:
+um limite só para a API inteira, e a auditoria sem o IP de ninguém.
+
+- **Causa raiz:** os três supunham que a conexão vem do cliente, ou de um proxy
+  só que substitui o cabeçalho. Nada avisa: o limite continua funcionando, só
+  que global. E em `pnpm dev` a conexão vem mesmo do cliente, então o defeito
+  só aparece em produção.
+- **Regra:** o IP do cliente sai só do `clientIp` (`common/utils/client-ip.utils.ts`),
+  que lê o `CLIENT_IP_HEADER` (`cf-connecting-ip`) e, sem ele, o da conexão.
+  O Better Auth lê o mesmo cabeçalho (`advanced.ipAddress.ipAddressHeaders`), e
+  o `ThrottlerModule`, pelo `getTracker`. Nunca `req.ip` direto. O Cloudflare
+  sobrescreve o cabeçalho, e o firewall do servidor só aceita conexão vinda do
+  Cloudflare, então o cliente não consegue forjá-lo.
+- **Verificação:** `grep -rn "\.ip\b" server/src` só acha o `client-ip.utils.ts`.
+  Em contêiner: seis `POST /auth/sign-in/email` com `cf-connecting-ip: 203.0.113.1`,
+  e o sexto dá `429`; o seguinte, com `203.0.113.2`, não dá `429`. E 101
+  `GET /health`, cada um com um `cf-connecting-ip` diferente, não dão `429`.
+
 <!--
 Não preencha com bug hipotético nem com regra que já está em `.claude/rules/**`
 — entrada sem incidente real vira ruído e faz o próximo leitor parar de ler o

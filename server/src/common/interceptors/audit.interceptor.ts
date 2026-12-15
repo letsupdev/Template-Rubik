@@ -7,6 +7,7 @@ import {
 import type { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { OptionalAuthRequest } from 'src/common/types/req-types';
+import { clientIp } from 'src/common/utils';
 import { AuditService } from 'src/modules/audit/audit.service';
 import type { AuditAction } from 'src/modules/audit/types/audit.types';
 
@@ -68,7 +69,7 @@ export class AuditInterceptor implements NestInterceptor {
 					entityId,
 					method: request.method,
 					path: request.path,
-					ipAddress: request.ip ?? null,
+					ipAddress: clientIp(request) ?? null,
 				});
 			}),
 		);
