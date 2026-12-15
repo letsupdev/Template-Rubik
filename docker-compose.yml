@@ -12,7 +12,7 @@
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: rubik-postgres
     restart: unless-stopped
     environment:
@@ -22,7 +22,10 @@ services:
     ports:
       - '${POSTGRES_PORT:-5432}:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # A partir do 18, a imagem guarda os dados em /var/lib/postgresql/18/docker
+      # e o volume vai em /var/lib/postgresql. Volume novo de propósito: o
+      # `postgres_data` antigo tem dados do 17, que o 18 não abre.
+      - postgres18_data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d rubikdb']
       interval: 2s
@@ -69,6 +72,7 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_INTERNAL_ENDPOINT: ${S3_INTERNAL_ENDPOINT:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
     volumes:
       # Código do host -> container (hot reload).
@@ -148,6 +152,7 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_INTERNAL_ENDPOINT: ${S3_INTERNAL_ENDPOINT:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
     ports:
       - '${SERVER_PORT:-3000}:3000'
@@ -166,4 +171,4 @@ services:
       - '${CLIENT_PROD_PORT:-8080}:80'
 
 volumes:
-  postgres_data:
+  postgres18_data:

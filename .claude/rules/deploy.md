@@ -1,31 +1,31 @@
 # Deploy — Dokploy + Doppler
 
 Projeto que nasce deste template sobe no **Dokploy** da letsup, com os segredos no
-**Doppler**: o mesmo desenho dos projetos migrados do Railway. O detalhe de cada
-passo mora no repositório central da migração (`migracao-dokploy`); esta rule é o
-que não pode faltar.
+**Doppler**. Esta rule é o que não pode faltar. **O passo a passo, do repositório
+ao ar e com backup, com os pedidos ao Claude prontos, é o `docs/projeto-novo.md`
+deste repositório.** O detalhe de cada assunto da infraestrutura mora no
+repositório central do servidor (`letsupdev/migracao-dokploy`):
 
 | Assunto | No repositório central |
 |---|---|
-| Guia do dev (Dockerfile, variáveis, tipos de serviço, problemas) | `docs/guia.md` |
+| MCP do Dokploy (receita das chamadas, pegadinhas) | `docs/13-mcp-dokploy.md` |
+| MCP do Doppler (instalar, login, travas) | `docs/14-doppler.md`, seção 1 |
 | Nomes | `docs/01-arquitetura.md`, seção 5 |
-| Doppler (MCP, estrutura, passo a passo, pegadinhas) | `docs/14-doppler.md` |
-| Configurar no Dokploy e conferir a subida | `docs/02-playbook.md`, Fase 2 e "Conferência ao subir" |
-| Problemas já vividos, com a solução | `docs/03-railway-para-dokploy.md`, seção 9 (paredes) |
+| Infra compartilhada (storage, backups, métricas, tailnet) | `docs/08-infra.md` |
+| Problemas já vividos, com a solução | `docs/03`, seção 9 (paredes) |
 
-**Railway não entra.** `server/railway.json`, `client/railway.json` e os
-Dockerfiles de `server/` e `client/` são herança do template. O deploy é só pelo
-`deploy/Dockerfile`. O `docs/deploy-dokploy.md` deste repositório é a ficha do
-próprio Rubik: o projeto derivado escreve a dele (seção 8).
+**Imagem de produção:** só o `deploy/Dockerfile`. O `server/Dockerfile` e o
+`client/Dockerfile` são as imagens por app do teste local (`pnpm docker:prod`).
 
 ## 1. Quem faz o quê
 
 | Quem | Faz | Nunca |
 |---|---|---|
-| Claude | Código, `deploy/Dockerfile`, `.env.example`, os blocos do Doppler; pelo MCP do Doppler, cria projeto, ambiente e configs e grava só blocos **sem segredo** em config vazia; confere nomes (`configs_list`, `secrets_names`) | Ler valor de segredo sem a pessoa aprovar **cada** chamada; criar service token; gravar valor real; executar contra produção (Dokploy, DNS, banco, bucket, `git push`) sem a pessoa pedir. Escreve os passos, e a pessoa executa |
-| Pessoa | Valores reais no painel do Doppler, tokens, Applications, DNS, deploy | Colar segredo ou token no chat ou em commit |
+| Claude | Código, `deploy/Dockerfile`, `.env.example`, os blocos do Doppler. Pelo MCP do Doppler: projeto e configs, Trusted IPs com confirmação; confere nomes (`configs_list`, `secrets_names`). Pelo MCP do Dokploy: cria o que ainda não está em uso sem pedir; deploy, domínio, Schedule Job, variável de produção e Auto Deploy com a confirmação da pessoa, por pacote; apagar, uma ação por vez | Ler valor de segredo; criar service token; gravar valor real; regravar a aba Environment depois que a pessoa colou um segredo nela; DNS, banco, bucket ou `git push` por conta própria |
+| Pessoa | Valores reais (pelo `scripts/enviar-envs-doppler.ps1`), tokens, a senha do banco, o Cloudflare, os scripts, o cofre e o push | Colar segredo ou token no chat ou em commit |
 
-O MCP do Dokploy só é usado onde a pessoa autorizar (`docs/13-mcp-dokploy.md`).
+Pacote é uma lista de um projeto e de uma etapa que nomeia cada ação e o alvo; o
+"sim" da pessoa vale só para aquela lista (`docs/13-mcp-dokploy.md`, "Onde vale").
 
 ## 2. Nomes: um só, em todo lugar
 
@@ -83,7 +83,7 @@ docker build -f deploy/Dockerfile .            # tem que falhar no sem-estagio
 **Nome novo** entra no mesmo commit em três lugares:
 - `server/src/config/env.ts`, com Zod (nunca `process.env` direto);
 - `.env.example`, só o nome;
-- o bloco do Doppler (seção 5).
+- o bloco do Doppler da Application (`deploy/doppler/<config>.env.example`).
 
 | O quê | Onde fica |
 |---|---|
@@ -93,79 +93,74 @@ docker build -f deploy/Dockerfile .            # tem que falhar no sem-estagio
 | `PORT`, `NODE_ENV` | Na imagem |
 | Aba Environment da Application | Só o `DOPPLER_TOKEN`. "Create Env File" desligado |
 
-Valores deste template em produção:
-
-| Variável | Valor |
-|---|---|
-| `DATABASE_URL` | Internal Connection URL do `db` no Dokploy, nunca um endereço público |
-| `BETTER_AUTH_URL` | `https://api-<cliente>.letsup.cloud` |
-| `CORS_ORIGIN` | `https://<cliente>.letsup.cloud` |
-| `BETTER_AUTH_SECRET`, `INTEGRATION_API_KEY` | Gerados (`openssl rand -hex 32`), um por projeto. Nunca o valor de exemplo |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_FORCE_PATH_STYLE` | `https://s3.letsup.cloud`, `us-east-1`, `true` |
-| `S3_BUCKET`, `S3_ACCESS_KEY_ID` | `<cliente>` |
-| `S3_SECRET_ACCESS_KEY` | O que o script do bucket mostra (seção 6) |
-| `TICKET_WEBHOOK_URL` | Vazio desliga a central de chamados; preencha só quando o projeto usar |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | Só na primeira subida, com banco vazio. Depois, `""` |
-| `VITE_API_URL` (build do `front`) | `https://api-<cliente>.letsup.cloud` |
+**Valores de produção da `api`:** `deploy/doppler/prd_api.env.example` é a fonte
+única (fixos, `GERAR` e `PEDIR`). Fora dele, só o `VITE_API_URL` do build do
+`front`: `https://api-<cliente>.letsup.cloud`.
 
 - **Chamada entre Applications:** `http://<App Name>:3000`, com o App Name que
   aparece embaixo do título da Application. Nunca o domínio público.
 - **Liga/desliga:** chave booleana sai de `z.enum(['true', 'false'])`, como a
   `S3_FORCE_PATH_STYLE`. Nunca `z.coerce.boolean()`, que lê o texto `"false"`
   como verdadeiro.
-- **Rotina de fundo nova** (`@Cron`, worker) ganha uma chave de liga/desliga, para
-  um ensaio com dados reais não disparar nada para fora.
+- **Rotina de fundo nova** (`@Cron`, worker) ganha uma chave de liga/desliga: sobe
+  desligada e liga depois da conferência, sem disparar nada para fora antes.
 
 ## 5. Doppler
 
 Projeto `<cliente>` na workplace **"UP Desenvolvedora"**, só com o ambiente
 `prd`: a raiz `prd` e uma branch config `prd_<application>` por Application com
 segredo em execução. Aqui é só a `prd_api`: o `front` em nginx não tem config. Com
-uma Application só, tudo vai na `prd_api`, e a raiz fica vazia.
+uma Application só, tudo vai na `prd_api`, e a raiz fica vazia. Os blocos ficam
+em `deploy/doppler/<config>.env.example`; o passo a passo, no `docs/projeto-novo.md`,
+seção 1.
 
-1. **Claude, pelo MCP:** `projects_create`; `environments_list`. O Doppler cria
-   `dev` e `stg`, que o Claude apaga com a confirmação da pessoa. Depois,
-   `configs_create` de cada branch e `configs_list` para conferir.
-2. **Claude:** escreve o bloco de Import de cada config. Segredo e tudo o que
-   aponta para fora vão como `TROCAR`; valor da infra (seção 4), preenchido;
-   integração de saída, vazia. O arquivo fica no repositório central, em
-   `docs/doppler/<cliente>.md`, com uma linha na tabela da seção 3 do
-   `docs/14-doppler.md`.
-3. **Pessoa, no painel:** Import da raiz primeiro e depois de cada branch. Em
-   seguida, troca todo `TROCAR` pelo valor real. **Nenhum `TROCAR` chega ao
-   deploy:** o app lê `TROCAR` como valor, então uma integração com `TROCAR` no
-   token acha que está ligada, e uma URL com `TROCAR` derruba o boot.
-4. **Pessoa, o token:** um só de leitura por branch, chamado `dokploy-<application>`,
-   colado na aba Environment da Application como `DOPPLER_TOKEN`. Há dois
-   caminhos:
-   - pelo painel do Doppler: Access → Service Tokens → Generate, acesso Read;
-   - pelo `scripts/doppler-migracao.py tokens --projeto <cliente> --aplicar --deploy`
-     do repositório central. Ele precisa de uma entrada no `docs/doppler/mapa.json`,
-     sem `rascunho`, e recusa config que ainda tenha `TROCAR`.
-5. **Trusted IPs:** o IP do servidor de produção em cada config (o Claude aplica
-   pelo MCP, com a confirmação da pessoa) e a retirada do `0.0.0.0/0`.
-
+- **Claude, pelo MCP:** cria projeto e configs, apaga o `dev` e o `stg` que o
+  Doppler cria (com confirmação), grava os Trusted IPs (com confirmação) e
+  confere por nomes (`configs_list`, `secrets_names`). Nunca lê valor nem cria
+  token.
+- **Pessoa, pelo script:** `scripts/enviar-envs-doppler.ps1 -Cliente <cliente>`
+  grava o bloco de cada config: gera os `GERAR`, pede os `PEDIR` sem eco e só
+  grava o que falta (rodar de novo não troca segredo). Nenhum valor passa pelo
+  chat nem pela tela. Mudança depois que o `0.0.0.0/0` sai: pelo painel.
+- **Token:** um só de leitura por branch, `dokploy-<application>`, gerado pela
+  pessoa no painel (Access → Service Tokens → Generate, Read) e colado na aba
+  Environment da Application como `DOPPLER_TOKEN`.
+- **Trusted IPs:** `181.215.253.34/32` e `2804:7110:5100:10a:2c60:f5ff:fe00:71f2/128`
+  em cada config, na criação. O `0.0.0.0/0` sai por último, depois dos valores,
+  do token e da conferência: daí em diante, o MCP e o CLI da máquina do time
+  recebem `403`, e mudança de valor é só pelo painel.
 - **Numa branch config, nunca apague uma chave que a raiz também tem.** A branch
-  não volta ao valor da raiz: ela fica sem a chave (`docs/03-railway-para-dokploy.md`,
+  não volta ao valor da raiz: ela fica sem a chave (`docs/03`,
   parede 128). Valor comum muda na raiz.
 - **Token vazado:** revogue no Doppler e gere outro.
 - **Schedule Job** chama o `com-segredos` depois do `timeout`:
   `flock -n /tmp/<job>.lock timeout <segundos> com-segredos <comando>`. O
   `docker exec` do Schedule Job não passa pelo `ENTRYPOINT`.
 
-## 6. Dokploy (a pessoa executa)
+## 6. Dokploy
 
-O passo a passo está na Fase 2 do `docs/02-playbook.md`.
+Pelo MCP do Dokploy, com confirmação por pacote nas ações críticas (deploy,
+domínio, Schedule Job, variável de produção, Auto Deploy). Passo a passo:
+`docs/projeto-novo.md`, seções 2 a 5.
 
-- **Banco:** Postgres do Dokploy, `db`, na mesma versão principal do
-  `docker-compose.yml` (paridade dev/prod), com senha forte. Depois, criar:
-  - o usuário `consulta`, só de leitura;
-  - o usuário `backup_ro` e o cadastro no Databasus, diário às 06:00 UTC, com 90
-    dias de retenção e criptografia ligada (`docs/08-infra.md`, seção 3.2).
-- **Bucket e chave:** `scripts/criar-bucket-rustfs.ps1 -Cliente <cliente>`, do
-  repositório central, rodado na máquina do dev, a partir do IP liberado. O backup
-  noturno dos buckets pega o bucket novo sozinho.
+- **Banco:** Postgres do Dokploy, `db`, imagem `postgres:18`, a mesma versão
+  principal do `docker-compose.yml` e do CI. A pessoa cria no painel (a senha não
+  passa pelo Claude). Depois:
+  - os usuários `backup_ro` e `consulta`, só de leitura, pela Application
+    temporária `usuarios-db` com o `scripts/criar-backup-ro-dokploy.sh`, apagada
+    depois de rodar;
+  - o cadastro no Databasus: nome `<cliente>`, Storage `databases-r2`,
+    criptografia ligada, diário às 06:00 UTC, retenção **"count" de 7**; e o
+    primeiro backup conferido cifrado (`PGRSUS01`).
+- **Bucket e chave:** `scripts/criar-bucket-rustfs.ps1 -Cliente <cliente>`, da
+  máquina do dev, **pela tailnet** (Tailscale conectado). Depois, o bucket entra
+  no `MAPA_BUCKETS` dos Composes `backup-buckets` e `metricas` (`<cliente>=<cliente>`,
+  com redeploy): bucket fora do mapa não tem backup. Upload direto do navegador
+  (`PUT` assinado) exige a origem do front no `RUSTFS_CORS_ALLOWED_ORIGINS` do
+  Compose `rustfs`.
 - **Cada Application:**
+  - criada com Auto Deploy desligado e 0 réplicas; o Auto Deploy (push da GitHub
+    App) só liga depois do primeiro deploy conferido;
   - Build Type Dockerfile, `deploy/Dockerfile`, Docker Context Path `.` (digite
     o ponto: em branco, o Dokploy usa a pasta do Dockerfile), Docker Build Stage =
     nome da Application;
@@ -175,34 +170,33 @@ O passo a passo está na Fase 2 do `docs/02-playbook.md`.
     `deploy/nginx-spa.conf`. Todo deploy, inclusive o que só muda o front, sobe
     a `api` e roda o `ticket-sync`, que fecha os chamados concluídos e avisa os
     autores. Serviço novo (worker, cron) ganha a lista própria;
-  - Domains com Container Port 3000, DNS no Cloudflare com proxy e o certificado
-    de origem do Cloudflare (SSL Full strict);
-  - limite de memória em todas. Ponto de partida do Rubik: `api` 640 MiB, `front`
-    512 MiB;
+  - Domains com Container Port 3000, HTTPS e **Certificate None**: o certificado
+    é o de origem do Cloudflare, já no Traefik (SSL Full strict). Na
+    `letsup.cloud`, o curinga `*` já aponta para o servidor: nada a criar no DNS;
+  - limite de memória em todas. Ponto de partida do Rubik: `db` 1 GiB, `api`
+    640 MiB, `front` 512 MiB;
   - Swarm: `api` e `front` no padrão do Dokploy (`start-first`), worker e cron em
     `stop-first`.
 - **Cron:** o `@Cron` interno (`ticket-cleanup`, às 04:00) fica no app. Cron que
   é processo próprio vira uma Application parada à espera (`sleep infinity`), com
-  um Schedule Job.
-- **Painéis** (Dokploy, storage, pgAdmin, Databasus): só por túnel SSH.
+  um Schedule Job. Estágio de worker e cron: `FROM api`, com `HEALTHCHECK NONE`.
+- **Projeto e tag:** o projeto `<cliente>` leva a tag do dev responsável: é o
+  filtro do painel "Uso por projeto" do Grafana.
+- **Painéis** (Dokploy, Databasus, Grafana, pgAdmin, storage): só pela tailnet,
+  em `https://up.tail2fa376.ts.net[:porta]`.
 
 ## 7. Antes de dizer "está no ar"
 
-"Done" no deploy não basta. Confira (a "Conferência ao subir" do playbook):
+"Done" no deploy não basta. Confira (a "Conferência ao subir" do playbook;
+`docs/projeto-novo.md`, seção 7):
 - o log mostra o serviço no ar, e o contêiner fica `healthy`;
 - `https://api-<cliente>.letsup.cloud/health` responde 200;
 - o bundle do `front` (`/assets/index-*.js`) tem o `VITE_API_URL` certo;
 - login **e** uma tela de dados abrem sem erro no console, inclusive no Safari
   (cookie entre `<cliente>.` e `api-<cliente>.`);
 - upload e download de arquivo funcionam;
-- nenhum `TROCAR` sobrou nas configs (conferência por nomes);
-- cron: o processo 1 é `sleep infinity`, e o Schedule Job roda à mão.
+- o script do Doppler terminou com todas as chaves dos blocos gravadas;
+- cron: o processo 1 é `sleep infinity`, e o Schedule Job roda à mão;
+- o primeiro backup do banco está no R2, cifrado.
 
 Diga o que **não** conferiu.
-
-## 8. Ficha
-
-O projeto derivado escreve o `docs/deploy-dokploy.md` dele, a partir do
-`templates/ficha-deploy.md` do repositório central. A ficha registra serviços,
-variáveis (só nomes), Doppler, domínios, banco, bucket e o que foi conferido. O
-`docs/deploy-dokploy.md` herdado do template é o do Rubik: substitua, não edite.

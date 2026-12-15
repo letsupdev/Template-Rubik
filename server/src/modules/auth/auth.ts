@@ -65,7 +65,7 @@ export const auth = betterAuth({
 		cookiePrefix: 'app',
 		/*
 		 * `sameSite: 'none'` em produção porque client e API ficam em domínios
-		 * distintos no deploy (Railway), e `lax` não manda o cookie numa chamada
+		 * distintos no deploy (`<cliente>.` e `api-<cliente>.`), e `lax` não manda o cookie numa chamada
 		 * entre origens — a tela carregaria deslogada. Exige `secure: true`, que
 		 * está logo abaixo.
 		 *

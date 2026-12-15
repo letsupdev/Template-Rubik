@@ -11,8 +11,8 @@ import { env } from 'src/config/env';
  *
  * Existe porque "concluído no atendimento" não é "disponível para o cliente":
  * a resolução só vale depois que o código subiu. Por isso quem consulta é o
- * deploy (`ticket-sync.ts`), não a API — ver o `preDeployCommand` de
- * `server/railway.json`.
+ * deploy (`ticket-sync.ts`), não a API — ver o `CMD` do estágio `api` do
+ * `deploy/Dockerfile`.
  */
 
 /**

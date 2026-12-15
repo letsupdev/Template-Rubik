@@ -1,11 +1,10 @@
 # Build a partir da RAIZ do repositório (workspace pnpm):
 #   docker build -f server/Dockerfile -t app-server .
 #
-# Sem `--mount=type=cache` no pnpm install: o Railway RECUSA o build com
-# "flag '--mount=type=cache,...' is missing the cacheKey prefix from its id".
-# Ele exige ids no formato `s/<service id>-<path>`, o que prenderia este arquivo
-# a um serviço de um projeto específico e quebraria `docker build` em qualquer
-# outro lugar. O cache fica no Dockerfile.dev, que só roda no compose.
+# Sem `--mount=type=cache` no pnpm install: há builders que exigem um formato
+# próprio no id do cache, o que prenderia este arquivo a uma plataforma e
+# quebraria `docker build` em outro lugar. O cache fica no Dockerfile.dev, que
+# só roda no compose.
 #
 # A velocidade aqui vem do CACHE DE CAMADAS, não de cache mount: os manifests
 # num stage próprio e os dois installs em stages paralelos.

@@ -2,7 +2,7 @@
 #   api    -> Docker Build Stage "api"   (NestJS, porta 3000)
 #   front  -> Docker Build Stage "front" (SPA Vite servida pelo nginx na 3000)
 # No Dokploy: Build Type Dockerfile, Dockerfile Path deploy/Dockerfile, Docker Context Path ".".
-# Fica em deploy/ porque o Railway usaria sozinho um Dockerfile da raiz.
+# Fica em deploy/, o lugar padrão de todos os projetos do servidor.
 
 ARG NODE_VERSION=22-alpine
 ARG NGINX_VERSION=1.27-alpine
@@ -39,7 +39,7 @@ WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 # Segredos (decidido em 24/11/2026): Doppler CLI 3.77.1 pelo digest da imagem oficial, e o
 # com-segredos, que só passa pelo Doppler quando há DOPPLER_TOKEN (produção). Sem token
-# (teste da VPS, Railway), roda o comando direto. docs/03, seção "Segredos no Doppler".
+# (máquina local, CI), roda o comando direto. docs/projeto-novo.md, seção 1.
 COPY --from=dopplerhq/cli:3.77.1@sha256:955488ce31f51293e8f956fa1ce138664134699350d5ad690a5d7889ef92af87 /bin/doppler /usr/local/bin/doppler
 RUN printf '#!/bin/sh\nif [ -n "${DOPPLER_TOKEN:-}" ]; then exec doppler run --config-dir /tmp/.doppler --forward-signals --no-exit-on-write-failure -- "$@"; fi\nexec "$@"\n' > /usr/local/bin/com-segredos \
  && chmod 755 /usr/local/bin/com-segredos

@@ -1,6 +1,7 @@
 # Vai para o repositório como deploy/Dockerfile.dockerignore.
 # O Docker usa este arquivo para o deploy/Dockerfile (os caminhos são relativos à raiz do repositório).
-# Fica em deploy/, e não na raiz como .dockerignore, para não mexer no build de hoje no Railway.
+# Fica ao lado do deploy/Dockerfile: o Docker usa o <Dockerfile>.dockerignore no lugar do
+# .dockerignore da raiz, que é o das imagens do ambiente local.
 # Impede que segredos e lixo local entrem na imagem. Obrigatório: antes do build, o Dokploy grava
 # deploy/.env com TODAS as variáveis da Application (opção "Create Env File"), e a linha **/.env
 # abaixo é o que impede esse arquivo de ir para dentro da imagem com o COPY . .

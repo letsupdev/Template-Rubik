@@ -51,8 +51,17 @@ const envSchema = z.object({
 	S3_ACCESS_KEY_ID: z.string().default(''),
 	S3_SECRET_ACCESS_KEY: z.string().default(''),
 	S3_REGION: z.string().default('us-east-1'),
-	/** Vazio na AWS — o SDK resolve o host sozinho. R2 exige o endpoint da conta. */
+	/**
+	 * Endereço que o navegador alcança: a URL assinada sai sempre dele.
+	 * Vazio na AWS — o SDK resolve o host sozinho. R2 exige o endpoint da conta.
+	 */
 	S3_ENDPOINT: z.string().default(''),
+	/**
+	 * Endereço das operações do servidor (gravar, apagar) pela rede interna —
+	 * `http://rustfs:9000` no Dokploy, sem passar pelo Cloudflare. Vazio: as
+	 * operações usam o `S3_ENDPOINT`.
+	 */
+	S3_INTERNAL_ENDPOINT: z.string().default(''),
 	/**
 	 * R2 exige path-style (`<endpoint>/<bucket>/<key>`); a AWS usa virtual-host.
 	 * Errar isto dá 404 no upload, não erro de credencial.
