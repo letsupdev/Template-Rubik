@@ -292,8 +292,9 @@ Nesta ordem, porque a primeira etapa muda o que aparece na tela:
    `client/src/shared/layouts/navigation.ts` e a seção correspondente em
    `client/src/modules/guide/types/guideContent.ts`. Candidatos típicos:
    `tickets`, `audit`, `notifications`.
-2. **Renomeie a aplicação.** `name` nos três `package.json`, o título em
-   `client/index.html`, `AppLogo`, o nome que aparece na casca (`AppLayout`,
+2. **Renomeie a aplicação.** O `name` do `package.json` da raiz (os de `client`
+   e `server` ficam: o `deploy/Dockerfile`, o CI e os scripts usam
+   `--filter client` e `--filter server`), o título em `client/index.html`, `AppLogo`, o nome que aparece na casca (`AppLayout`,
    `AuthLayout`, `Home`), o `cookiePrefix` em `server/src/modules/auth/auth.ts`
    e o nome do banco (`rubikdb`) no compose, no `server/.env.example` e no CI.
 3. **Zere a versão.** `client/package.json` para `0.1.0` — é de lá que sai o
