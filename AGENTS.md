@@ -72,10 +72,16 @@ nunca uma seção aqui.
   camada de i18n "por precaução" cobra chave em vez de frase em cada componente
   e nunca ganha o segundo idioma que a justificaria. Se um projeto derivado
   precisar mesmo de dois idiomas, i18n entra lá inteira — não meia, e não aqui.
-- **Template não versiona.** `client/package.json` fica em `1.0.0`, e o rodapé da
-  sidebar mostra esse número. Versão é assunto do projeto derivado: quem nasce
-  daqui decide o próprio esquema de bump e release. Não há portão de CI cobrando
-  bump, e não adicione um aqui.
+- **Versão bumpa sozinha, pelo hook — não na mão.** `client/package.json` é a
+  fonte única (o Vite congela em `__APP_VERSION__`, o rodapé da sidebar exibe).
+  O hook `Stop` em `.claude/settings.json` roda `scripts/bump.mjs` ao fim de
+  todo turno que tocou `client/` ou `server/`, e sobe o patch uma vez por ciclo
+  de commit — o próprio script compara a versão da árvore com a do `HEAD` para
+  não bumpar dez vezes antes de você commitar. **Não edite o campo `version` à
+  mão** para registrar trabalho: o hook já fez, e um bump manual em cima do dele
+  pula número sem motivo. Minor e major continuam manuais — a intenção não está
+  no diff. Não há portão de CI cobrando bump; o hook é o mecanismo, e
+  `--no-verify` não existe para ele porque ele não bloqueia nada.
 - **Template não tem teste automatizado, e isso é decisão.** Sem `jest`, sem
   `supertest`, sem `@nestjs/testing`, sem script `test` — foram removidos de
   propósito. Não os reinstale "para começar certo": o que valia era o dilema
