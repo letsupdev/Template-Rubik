@@ -143,13 +143,20 @@ linha da aba Environment e rode o `provisionar.ps1` de novo.
 
 Só depois das variáveis, do token e da conferência ao subir (seção 7):
 
+Rode antes o que ainda precisar do `provisionar.ps1`: ele passa pelo Doppler (etapas 2 e 3), inclusive com
+`-Usuarios`, e depois da retirada para no `403`.
+
 ```text
-No Doppler, projeto <cliente>: tire o 0.0.0.0/0 dos Trusted IPs de prd e de prd_api
-(configs_delete_trusted_ip, com a minha confirmação) e confira que ficaram só os dois IPs do servidor.
+No Doppler, projeto <cliente> (com a minha confirmação): confira que prd e prd_api têm os dois IPs do servidor
+nos Trusted IPs; tire o 0.0.0.0/0 das duas (configs_delete_trusted_ip); reinicie a api (Reload) e confira no
+log que ela sobe sem Doppler Error. Se cair, devolva o 0.0.0.0/0 às duas e investigue.
 ```
 
-Daí em diante, o MCP, o CLI e o script da sua máquina recebem `403` nessa config, e mudança de valor é só pelo
-painel (o login no painel não passa pelos Trusted IPs).
+- **Confira a lista antes:** depois da retirada, nem ela abre pela sua máquina. O `403` do MCP é a prova de que o
+  `0.0.0.0/0` saiu.
+- **O Reload para a `api` por alguns segundos** (o Cloudflare responde `522`): faça fora do horário de uso.
+- Daí em diante, o MCP, o CLI e o script da sua máquina recebem `403` nessa config, e mudança de valor é só pelo
+  painel (o login no painel não passa pelos Trusted IPs). Valor novo vale no próximo reinício da `api`.
 
 ## 2. Dokploy
 
