@@ -21,7 +21,7 @@ repositório central do servidor (`letsupdev/migracao-dokploy`):
 
 | Quem | Faz | Nunca |
 |---|---|---|
-| Claude | Código, `deploy/Dockerfile`, `.env.example`, os blocos do Doppler. Pelo MCP do Doppler: projeto e configs, Trusted IPs com confirmação; confere nomes (`configs_list`, `secrets_names`). Pelo MCP do Dokploy: cria o que ainda não está em uso sem pedir; deploy, domínio, Schedule Job, variável de produção e Auto Deploy com a confirmação da pessoa, por pacote; apagar, uma ação por vez | Ler valor de segredo; criar service token; gravar valor real; regravar a aba Environment depois que a pessoa colou um segredo nela; DNS, banco, bucket ou `git push` por conta própria |
+| Claude | Código, `deploy/Dockerfile`, `.env.example`, os blocos do Doppler. Pelo MCP do Doppler: projeto e configs, Trusted IPs com confirmação; confere nomes (`configs_list`, `secrets_names`). Pelo MCP do Dokploy: cria o que ainda não está em uso sem pedir; deploy, domínio, Schedule Job e variável de produção com a confirmação da pessoa, por pacote; apagar, uma ação por vez | Ler valor de segredo; criar service token; gravar valor real; regravar a aba Environment depois que a pessoa colou um segredo nela; DNS, banco, bucket ou `git push` por conta própria |
 | Pessoa | O `scripts/provisionar.ps1` (banco, valores reais no Doppler, bucket e chave, usuários só de leitura e token), o Cloudflare, o cofre e o push | Colar segredo ou token no chat ou em commit |
 
 Pacote é uma lista de um projeto e de uma etapa que nomeia cada ação e o alvo; o
@@ -144,7 +144,7 @@ seção 1.
 ## 6. Dokploy
 
 Pelo MCP do Dokploy, com confirmação por pacote nas ações críticas (deploy,
-domínio, Schedule Job, variável de produção, Auto Deploy). Passo a passo:
+domínio, Schedule Job, variável de produção). Passo a passo:
 `docs/projeto-novo.md`, seções 2 a 5.
 
 - **Banco:** Postgres do Dokploy, `db`, imagem `postgres:18`, a mesma versão
@@ -164,8 +164,8 @@ domínio, Schedule Job, variável de produção, Auto Deploy). Passo a passo:
   (`PUT` assinado) exige a origem do front no `RUSTFS_CORS_ALLOWED_ORIGINS` do
   Compose `rustfs`.
 - **Cada Application:**
-  - criada com Auto Deploy desligado e 0 réplicas; o Auto Deploy (push da GitHub
-    App) só liga depois do primeiro deploy conferido;
+  - criada com 0 réplicas e Auto Deploy ligado (push na `main`, pela GitHub
+    App), desde a criação: até o primeiro deploy, o push só constrói a imagem;
   - Build Type Dockerfile, `deploy/Dockerfile`, Docker Context Path `.` (digite
     o ponto: em branco, o Dokploy usa a pasta do Dockerfile), Docker Build Stage =
     nome da Application;

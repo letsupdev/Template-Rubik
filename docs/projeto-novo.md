@@ -17,7 +17,7 @@ servidor (`letsupdev/migracao-dokploy`). Quando este guia cita `docs/...` sem di
 
 | Quem | Faz | Nunca |
 |---|---|---|
-| Claude, pelo MCP | Cria o que ainda não existe (projeto, configs, Applications, tag) sem pedir. Pede confirmação **por pacote** para toda ação crítica: deploy, domínio, Schedule Job, variável de produção, Trusted IPs, Auto Deploy, apagar o `dev` e o `stg` do Doppler | Ler valor de segredo, criar token, gravar valor real, regravar a aba Environment de uma Application depois que você colou um segredo nela |
+| Claude, pelo MCP | Cria o que ainda não existe (projeto, configs, Applications, tag) sem pedir. Pede confirmação **por pacote** para toda ação crítica: deploy, domínio, Schedule Job, variável de produção, Trusted IPs, apagar o `dev` e o `stg` do Doppler | Ler valor de segredo, criar token, gravar valor real, regravar a aba Environment de uma Application depois que você colou um segredo nela |
 | Você | O `scripts/provisionar.ps1` (banco, usuários de leitura, valores no Doppler, bucket e token, sem nenhum segredo na tela), o Cloudflare, o Databasus, o cofre e o push | Colar segredo ou token no chat ou em commit |
 
 **Pacote** é uma lista que nomeia cada ação e o alvo, de um projeto e de uma etapa. O seu "sim" vale só para
@@ -56,13 +56,13 @@ No código, antes do primeiro deploy, troque o `cookiePrefix` de `app` para `<cl
 | # | Passo | Quem | Seção |
 |---|---|---|---|
 | 1 | Projeto e configs no Doppler, com os IPs do servidor | Claude | 1.1 |
-| 2 | Projeto, tag e Applications no Dokploy, sem deploy | Claude | 2.1 e 2.3 |
+| 2 | Projeto, tag e Applications no Dokploy, com Auto Deploy e sem réplica | Claude | 2.1 e 2.3 |
 | 3 | DNS e certificado | Você | 3 |
 | 4 | `provisionar.ps1`: banco, valores no Doppler, bucket, usuários de leitura e token | Você | 4 |
 | 5 | Backup do bucket e do banco (`MAPA_BUCKETS` e Databasus) | Você | 4.2 e 5 |
 | 6 | Domínios e primeiro deploy | Claude, com confirmação | 2.4 e 2.5 |
 | 7 | Conferência ao subir | Claude e você | 7 |
-| 8 | Retirada do `0.0.0.0/0` e Auto Deploy | Claude, com confirmação | 1.5 e 2.6 |
+| 8 | Retirada do `0.0.0.0/0` | Claude, com confirmação | 1.5 |
 
 ## 1. Doppler
 
@@ -182,14 +182,14 @@ no Dokploy, e a `DATABASE_URL` vai direto para o Doppler.
 O nome do banco nunca pode ser igual a uma pasta da raiz da imagem (`app`, `server`, `usr`...): o Bun SQL lê o
 nome como caminho (`docs/03`, parede 135). O script recusa esses nomes.
 
-### 2.3 Applications, sem deploy (Claude)
+### 2.3 Applications, com Auto Deploy e 0 réplicas (Claude)
 
 Uma Application por serviço, com o nome do estágio do `deploy/Dockerfile`. Neste template: `api` e `front`.
 
 ```text
 No Dokploy, projeto <cliente>, ambiente production, crie as Applications api e front, sem deploy:
 - appName <cliente>-api e <cliente>-front;
-- antes do provider: Auto Deploy desligado e 0 réplicas;
+- antes do provider: 0 réplicas e Auto Deploy ligado;
 - GitHub <repo>, branch main, Watch Paths nas duas: server/**, client/**, package.json, pnpm-lock.yaml,
   pnpm-workspace.yaml, .npmrc, deploy/Dockerfile, deploy/Dockerfile.dockerignore, deploy/nginx-spa.conf;
 - Build Type Dockerfile, deploy/Dockerfile, Docker Context Path ".", Docker Build Stage = o nome da Application;
@@ -200,6 +200,9 @@ No Dokploy, projeto <cliente>, ambiente production, crie as Applications api e f
 Me mostre o App Name de cada uma.
 ```
 
+- **Auto Deploy ligado desde a criação** (decidido em 16/12/2026): projeto novo não tem usuário a proteger
+  antes de subir. Todo push na `main` que toque os Watch Paths faz o deploy, pela GitHub App do Dokploy; até o
+  primeiro deploy (seção 2.5), com 0 réplicas, ele só constrói a imagem.
 - **Memória de partida** (as medidas do Rubik): `db` 1 GiB, `api` 640 MiB, `front` 512 MiB. Ajuste depois pelo
   painel "Uso por projeto".
 - **Watch Paths iguais na `api` e no `front`:** todo deploy sobe a `api` e roda o `ticket-sync`, que fecha os
@@ -231,7 +234,7 @@ CMD ["sh", "-c", "trap 'exit 0' TERM INT; sleep infinity & wait"]
   `z.coerce.boolean()`).
 
 ```text
-No Dokploy, projeto <cliente>, crie a Application cron-<função> como as outras (Auto Deploy desligado,
+No Dokploy, projeto <cliente>, crie a Application cron-<função> como as outras (Auto Deploy ligado,
 0 réplicas, mesmo repositório e branch, Build Stage cron-<função>, Watch Paths: server/**, package.json,
 pnpm-lock.yaml, deploy/Dockerfile), limite de 268435456 bytes, Swarm stop-first
 ({"Parallelism":1,"Delay":10000000000,"FailureAction":"rollback","Order":"stop-first"}) e sem domínio.
@@ -282,14 +285,6 @@ SELECT email, role, created_at FROM "user";
   rode `DELETE FROM "user";` (leva junto sessões, notificações e permissões, sem volta) e peça ao Claude o
   redeploy da `api` (com confirmação). O log mostra de novo o `[seed] admin criado`.
 - **Já há outros usuários:** não apague. Outro admin define a senha pela tela de Usuários.
-
-### 2.6 Auto Deploy (Claude, com confirmação, depois da conferência)
-
-```text
-No Dokploy, projeto <cliente> (confirmação): ligue o Auto Deploy da api e do front.
-```
-
-A partir daí, todo push na `main` que toque os Watch Paths faz o deploy, pela GitHub App do Dokploy.
 
 ## 3. Cloudflare
 
