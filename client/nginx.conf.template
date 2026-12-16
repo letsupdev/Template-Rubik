@@ -7,8 +7,8 @@
 # variáveis do próprio nginx, que não existem no ambiente e virariam string
 # vazia: `try_files $uri` sem argumento, e o SPA para de resolver rota.
 server {
-	# Railway, Cloud Run e afins injetam `PORT` e roteiam só para ela. O default
-	# mantém `docker run -p 8080:80` funcionando fora desses ambientes.
+	# Plataforma que injeta `PORT` roteia só para ela. O default mantém
+	# `docker run -p 8080:80` funcionando fora desses ambientes.
 	listen ${PORT};
 	server_name _;
 	root /usr/share/nginx/html;

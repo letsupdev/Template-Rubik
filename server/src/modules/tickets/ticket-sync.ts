@@ -1,7 +1,7 @@
 /**
  * Fecha os chamados que o atendimento já concluiu e avisa quem os abriu.
  *
- * Roda no deploy (ver o `CMD` do `server/Dockerfile`), e é aí que está a
+ * Roda no deploy (ver o `CMD` do estágio `api` do `deploy/Dockerfile`), e é aí que está a
  * questão: o sistema externo marca o chamado como concluído quando o
  * desenvolvedor termina, mas o que o cliente pediu só existe para ele depois
  * que o código sobe. Avisar antes disso é avisar de algo que ainda não dá para

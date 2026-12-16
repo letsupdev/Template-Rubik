@@ -204,6 +204,7 @@ Nada carrega "por precaução". Pela tarefa:
 | Feature nova visível ao usuário | `.claude/rules/client/guide.md` |
 | Melhoria que o usuário percebe — registro por versão | `.claude/rules/client/novidades.md` |
 | Log, erro, correlação, observabilidade | `.claude/rules/observabilidade.md` |
+| Deploy, `deploy/Dockerfile`, Dokploy, Doppler, variável de ambiente nova, domínio, bucket, cron | `.claude/rules/deploy.md` (passo a passo do projeto novo: `docs/projeto-novo.md`) |
 | Decidir/mudar arquitetura | §2 deste arquivo — decisão fixa, não reabrir |
 
 Escopo amplo (ex: feature full-stack) → carregue as rules dos dois lados,

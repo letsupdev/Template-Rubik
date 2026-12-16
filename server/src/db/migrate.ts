@@ -1,7 +1,7 @@
 /**
  * Aplica as migrations pendentes e sai.
  *
- * Roda antes da API subir (ver `CMD` do `server/Dockerfile`), para que um deploy
+ * Roda antes da API subir (ver o `CMD` do estágio `api` do `deploy/Dockerfile`), para que um deploy
  * com schema novo não suba um server que quebra na primeira query.
  *
  * Usa o migrator do `drizzle-orm` em vez do `drizzle-kit`: o kit é

@@ -9,6 +9,10 @@ etapa 1 — o botão **Use this template** do GitHub (recomendado) ou um
 Saída: os três serviços no ar, banco migrado, admin criado e os dois remotes
 configurados.
 
+O template é o `letsupdev/Template-Rubik`. A subida em produção (Doppler,
+Dokploy, bucket, domínio e backup) não faz parte deste setup: é o
+`docs/projeto-novo.md`.
+
 **Antes de começar, confirme por qual dos dois o repositório nasceu**: a etapa 1
 muda conforme o caso, e refazer remote depois de commitar dá retrabalho. No
 caminho B é preciso também a URL do repositório novo — se não foi informada,
@@ -46,7 +50,7 @@ O repositório nasce com **um commit só**, sem o histórico do Rubik, e `origin
 já aponta para o lugar certo. Falta acrescentar o `template`:
 
 ```bash
-git remote add template https://github.com/Dev-Soares/Rubik.git
+git remote add template https://github.com/letsupdev/Template-Rubik.git
 
 # `template` fica somente-leitura: bloqueia push acidental para o Rubik.
 git remote set-url --push template DISABLED
@@ -84,8 +88,8 @@ git remote -v
 ```
 origin    git@github.com:org/projeto-novo.git   (fetch)
 origin    git@github.com:org/projeto-novo.git   (push)
-template  https://github.com/Dev-Soares/Rubik.git  (fetch)
-template  DISABLED                                 (push)
+template  https://github.com/letsupdev/Template-Rubik.git  (fetch)
+template  DISABLED                                            (push)
 ```
 
 Depois publique a `main` no repositório novo e passe a rastreá-lo:
@@ -307,17 +311,15 @@ Nesta ordem, porque a primeira etapa muda o que aparece na tela:
    `server/src/modules/<feature>/`, `client/src/modules/<feature>/`, a entrada em
    `client/src/shared/navigation.ts` e a seção correspondente em
    `client/src/modules/guide/types/guideContent.ts`. Candidatos típicos:
-   `tickets`, `audit`, `notifications`, `news`.
-2. **Renomeie a aplicação.** `name` nos três `package.json`, o título em
-   `client/index.html`, `AppLogo` e o nome do banco (`rubikdb`) no compose.
-3. **Zere a versão e as novidades, juntas.** `client/package.json` para `0.1.0`
-   — é de lá que sai o número no rodapé da sidebar, e o histórico de versão do
-   template não é o do projeto novo. No mesmo passo, esvazie
-   `NEWS_ENTRIES` em `client/src/modules/news/types/newsContent.ts` e apague os
-   mocks de `client/src/modules/news/components/demos/`: as entradas que vêm no
-   template descrevem versões do **Rubik**, e deixá-las anunciaria ao seu
-   cliente melhorias de outro produto. A aba trata lista vazia e mostra "Nenhuma
-   novidade publicada ainda."
+   `tickets`, `audit`, `notifications`.
+2. **Renomeie a aplicação.** O `name` do `package.json` da raiz (os de `client`
+   e `server` ficam: o `deploy/Dockerfile`, o CI e os scripts usam
+   `--filter client` e `--filter server`), o título em `client/index.html`, `AppLogo`, o nome que aparece na casca (`AppLayout`,
+   `AuthLayout`, `Home`), o `cookiePrefix` em `server/src/modules/auth/auth.ts`
+   e o nome do banco (`rubikdb`) no compose, no `server/.env.example` e no CI.
+3. **Zere a versão.** `client/package.json` para `0.1.0` — é de lá que sai o
+   número no rodapé da sidebar, e o histórico de versão do template não é o do
+   projeto novo.
 4. **Leia `AGENTS.md`.** Normativo do repositório: checklist de entrega e
    roteamento das regras de `.claude/rules/**`. Vale no derivado igual.
 

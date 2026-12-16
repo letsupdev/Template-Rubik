@@ -51,8 +51,17 @@ const envSchema = z.object({
 	S3_ACCESS_KEY_ID: z.string().default(''),
 	S3_SECRET_ACCESS_KEY: z.string().default(''),
 	S3_REGION: z.string().default('us-east-1'),
-	/** Vazio na AWS — o SDK resolve o host sozinho. R2 exige o endpoint da conta. */
+	/**
+	 * Endereço que o navegador alcança: a URL assinada sai sempre dele.
+	 * Vazio na AWS — o SDK resolve o host sozinho. R2 exige o endpoint da conta.
+	 */
 	S3_ENDPOINT: z.string().default(''),
+	/**
+	 * Endereço das operações do servidor (gravar, apagar) pela rede interna —
+	 * `http://rustfs:9000` no Dokploy, sem passar pelo Cloudflare. Vazio: as
+	 * operações usam o `S3_ENDPOINT`.
+	 */
+	S3_INTERNAL_ENDPOINT: z.string().default(''),
 	/**
 	 * R2 exige path-style (`<endpoint>/<bucket>/<key>`); a AWS usa virtual-host.
 	 * Errar isto dá 404 no upload, não erro de credencial.
@@ -65,6 +74,13 @@ const envSchema = z.object({
 	S3_SIGNED_URL_TTL: z.coerce.number().int().positive().default(900),
 
 	LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+
+	/**
+	 * Admin inicial do seed (`src/db/seed.ts`). Em produção, sem as duas o seed
+	 * não cria admin: credencial fixa no código vira senha pública.
+	 */
+	SEED_ADMIN_EMAIL: z.union([z.email(), z.literal('')]).default(''),
+	SEED_ADMIN_PASSWORD: z.union([z.string().min(12), z.literal('')]).default(''),
 });
 
 const result = envSchema.safeParse(process.env);

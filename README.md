@@ -155,6 +155,7 @@ O `pnpm setup` já gera um `.env` funcional. O que talvez você queira mexer:
 | Variável | Para quê |
 |---|---|
 | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Liga o upload de foto nos chamados. Vazio: a aplicação roda, só o upload fica desligado. Use AWS S3 ou Cloudflare R2 (R2 exige `S3_ENDPOINT` + `S3_FORCE_PATH_STYLE=true`). |
+| `S3_INTERNAL_ENDPOINT` | Endereço das operações do servidor pela rede interna (no Dokploy, `http://rustfs:9000`). Vazio: usa o `S3_ENDPOINT`. O link assinado sai sempre do `S3_ENDPOINT`. |
 | `TICKET_WEBHOOK_URL` | Envia cada chamado aberto para um sistema externo. Vazio desliga. |
 | `INTEGRATION_API_KEY` | Deixa o sistema externo marcar chamado como resolvido, via header `x-api-key`. |
 | `TICKET_RETENTION_DAYS` | Dias que um chamado resolvido sobrevive. Uma limpeza diária às 4h apaga o que passou disso, com as fotos no bucket. Default 30. |
@@ -183,19 +184,22 @@ Depois, `pnpm dev:reset` para o banco nascer com o nome novo.
 
 ## Deploy
 
-Cada app tem seu `Dockerfile` de produção e um `railway.json`. No Railway, dois
-serviços apontando para o mesmo repo, cada um com seu `railway.json`. O server
-expõe `/health` para o healthcheck e roda as migrations no boot; o client serve
-o bundle por nginx, na porta que a plataforma injetar em `PORT`.
+A imagem de produção é o `deploy/Dockerfile`, com um estágio por serviço: `api`
+(NestJS na porta 3000, migrations e seed no boot, `/health` no healthcheck) e
+`front` (o bundle do Vite servido pelo nginx na porta 3000). Qualquer plataforma
+que construa um Dockerfile com alvo (`--target`) sobe os dois; a da letsup é o
+Dokploy, com os segredos no Doppler. O passo a passo, do repositório criado até
+o sistema no ar e com backup, está em [`docs/projeto-novo.md`](docs/projeto-novo.md).
 
-Em produção, garanta: `NODE_ENV=production`, `BETTER_AUTH_SECRET` com 32+
-caracteres aleatórios (nunca o do dev), `CORS_ORIGIN` com o domínio real e
-`DATABASE_URL` do banco gerenciado.
+As variáveis de produção da `api` ficam em `deploy/doppler/prd_api.env.example`
+(sem segredo). O `scripts/provisionar.ps1` monta o resto de uma vez, da máquina
+do dev: o banco, os valores no Doppler (gera os segredos e pede o resto sem
+eco), o bucket e a chave do storage, os usuários só de leitura e o token.
 
 > **`VITE_API_URL` é build-arg, não variável de runtime.** O Vite injeta o valor
 > no bundle na hora do build; definida só em runtime, ela não chega ao código e
-> o client sai apontando para lugar nenhum. No Railway, declare como *Build
-> Variable* no serviço do client.
+> o client sai apontando para lugar nenhum. Declare como argumento de build do
+> `front` (no Dokploy, *Build-time Arguments*) e refaça o deploy quando mudar.
 
 ---
 

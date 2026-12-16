@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import type { Request } from 'express';
 import { LoggerModule } from 'nestjs-pino';
 import { AllExceptionsFilter } from 'src/common/filters/all-exceptions.filter';
 import { AuthGuard } from 'src/common/guards/auth.guard';
 import { AuditInterceptor } from 'src/common/interceptors/audit.interceptor';
 import { LoggingInterceptor } from 'src/common/interceptors/logging.interceptor';
+import { clientIp } from 'src/common/utils';
 import { loggerConfig } from 'src/config/logger.config';
 import { DbModule } from 'src/db/db.module';
 import { AuditModule } from 'src/modules/audit/audit.module';
@@ -24,7 +26,12 @@ const THROTTLE_LIMIT = 100;
 @Module({
 	imports: [
 		LoggerModule.forRoot(loggerConfig),
-		ThrottlerModule.forRoot([{ ttl: THROTTLE_TTL_MS, limit: THROTTLE_LIMIT }]),
+		// Sem `getTracker`, o limite usa o IP da conexão, que em produção é o do
+		// Traefik: um limite só para todos os usuários (licoes.md, L9).
+		ThrottlerModule.forRoot({
+			throttlers: [{ ttl: THROTTLE_TTL_MS, limit: THROTTLE_LIMIT }],
+			getTracker: (_req, context) => clientIp(context.switchToHttp().getRequest<Request>()) ?? '',
+		}),
 		// Agenda os jobs decorados com `@Cron`. Hoje só a limpeza de chamados.
 		ScheduleModule.forRoot(),
 		DbModule,

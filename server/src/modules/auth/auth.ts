@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin as adminPlugin } from 'better-auth/plugins';
+import { CLIENT_IP_HEADER } from 'src/common/utils';
 import { corsOrigins, env, isProduction } from 'src/config/env';
 import { db } from 'src/db/db.provider';
 import { account, session, user, verification } from 'src/db/schema/auth';
@@ -64,8 +65,16 @@ export const auth = betterAuth({
 	advanced: {
 		cookiePrefix: 'app',
 		/*
+		 * Sem isto, atrás de Cloudflare → Traefik o `X-Forwarded-For` chega com
+		 * dois endereços, e o Better Auth o ignora: o rate limit vira um balde só,
+		 * e 5 senhas erradas de qualquer pessoa barram o login de todos (licoes.md, L9).
+		 */
+		ipAddress: {
+			ipAddressHeaders: [CLIENT_IP_HEADER],
+		},
+		/*
 		 * `sameSite: 'none'` em produção porque client e API ficam em domínios
-		 * distintos no deploy (Railway), e `lax` não manda o cookie numa chamada
+		 * distintos no deploy (`<cliente>.` e `api-<cliente>.`), e `lax` não manda o cookie numa chamada
 		 * entre origens — a tela carregaria deslogada. Exige `secure: true`, que
 		 * está logo abaixo.
 		 *

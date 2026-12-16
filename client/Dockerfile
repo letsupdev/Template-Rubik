@@ -1,11 +1,10 @@
 # Build a partir da RAIZ do repositório (workspace pnpm):
 #   docker build -f client/Dockerfile --build-arg VITE_API_URL=https://api.exemplo.com -t app-client .
 #
-# Sem `--mount=type=cache` no pnpm install: o Railway RECUSA o build com
-# "flag '--mount=type=cache,...' is missing the cacheKey prefix from its id".
-# Ele exige ids no formato `s/<service id>-<path>`, o que prenderia este arquivo
-# a um serviço de um projeto específico e quebraria `docker build` em qualquer
-# outro lugar. O cache fica no Dockerfile.dev, que só roda no compose.
+# Sem `--mount=type=cache` no pnpm install: há builders que exigem um formato
+# próprio no id do cache, o que prenderia este arquivo a uma plataforma e
+# quebraria `docker build` em outro lugar. O cache fica no Dockerfile.dev, que
+# só roda no compose.
 
 FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm
@@ -33,8 +32,8 @@ FROM nginx:alpine AS runtime
 
 # Em `templates/`, não em `conf.d/`: o entrypoint da imagem roda `envsubst`
 # sobre os templates no boot e grava o resultado em `conf.d/`. É o que resolve
-# a porta em runtime — Railway e Cloud Run injetam `PORT` e roteiam só para ela,
-# então um `listen 80` fixo deixa o healthcheck batendo onde não há ninguém.
+# a porta em runtime — plataforma que injeta `PORT` roteia só para ela, então
+# um `listen 80` fixo deixa o healthcheck batendo onde não há ninguém.
 COPY client/nginx.conf.template /etc/nginx/templates/default.conf.template
 
 # Restringe a substituição a `PORT`. Sem isto, `envsubst` trocaria também
