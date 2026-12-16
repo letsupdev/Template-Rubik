@@ -102,7 +102,8 @@ Em nome de menos código, jamais:
   a página ao resolver.
 - Qualquer coisa pedida explicitamente.
 - Seção no guia quando a feature é visível ao usuário
-  (`.claude/rules/client/guide.md`).
+  (`.claude/rules/client/guide.md`), e a entrada em Novidades quando a melhoria
+  é percebida por quem usa (`.claude/rules/client/novidades.md`).
 
 ## Bugfix é causa raiz, não sintoma
 

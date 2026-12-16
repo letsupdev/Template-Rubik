@@ -5,6 +5,7 @@ import {
 	IdCardIcon,
 	ScrollTextIcon,
 	ShieldIcon,
+	SparklesIcon,
 	UsersIcon,
 } from 'lucide-react';
 import type { NavItem } from '@/shared/types/navigation';
@@ -41,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
 export const NAV_FOOTER_ITEMS: NavItem[] = [
 	{ label: 'Como usar', to: '/guide', icon: BookOpenIcon },
 	{ label: 'Suporte', to: '/tickets', icon: CircleQuestionMarkIcon, adminOnly: true },
+	{ label: 'Novidades', to: '/news', icon: SparklesIcon, adminOnly: true },
 ];
 
 /**
